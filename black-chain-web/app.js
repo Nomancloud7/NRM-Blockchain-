@@ -1,0 +1,9 @@
+const KEY="black-chain-demo-member", MEMBERS="black-chain-demo-members";const $=id=>document.getElementById(id);
+function codeFor(name){return name.toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)+"-"+Math.random().toString(36).slice(2,6).toUpperCase()}
+function readMembers(){try{return JSON.parse(localStorage.getItem(MEMBERS)||"[]")}catch(e){return []}}
+function show(member){$("auth").classList.add("hidden");$("dash").classList.remove("hidden");$("member").textContent=member.name;$("id").textContent=member.code;const members=readMembers(),refs=members.filter(x=>x.referrer===member.code);$("count").textContent=String(refs.length);$("link").value=location.href.split("?")[0].split("#")[0]+"?ref="+encodeURIComponent(member.code);$("activity").textContent=refs.length?refs.map(x=>x.name+" · demo referral").join(" | "):"No demo referrals yet. Referral tracking is only stored in this browser."}
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved)show(saved)}catch(e){}
+$("signup").addEventListener("submit",e=>{e.preventDefault();const name=$("name").value.trim(),email=$("email").value.trim(),ref=new URLSearchParams(location.search).get("ref");if(!name||!email)return;const members=readMembers(),member={name,email,code:codeFor(name),referrer:ref||$("ref").value.trim()||null,createdAt:new Date().toISOString()};members.push(member);localStorage.setItem(MEMBERS,JSON.stringify(members));localStorage.setItem(KEY,JSON.stringify(member));show(member)});
+$("logout").addEventListener("click",()=>{localStorage.removeItem(KEY);$("dash").classList.add("hidden");$("auth").classList.remove("hidden")});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("link").value);$("copied").textContent="Referral demo link copied."}catch(e){$("link").select();$("copied").textContent="Select and copy the link manually."}});
+const incoming=new URLSearchParams(location.search).get("ref");if(incoming)$("ref").value=incoming;
