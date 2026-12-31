@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn rejects_zero_and_oversized_frames_before_allocating_payload() {
         for length in [0u32, (MAX_FRAME_BYTES as u32) + 1] {
-            let mut bytes = length.to_be_bytes().to_vec();
+            let bytes = length.to_be_bytes().to_vec();
             assert!(matches!(
                 read_frame(&mut bytes.as_slice()),
                 Err(NetworkError::InvalidFrame(_))
