@@ -1,0 +1,11 @@
+[package]
+name = "nrm-block-storage"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Atomic local block snapshot storage for the NRM learning prototype"
+
+[dependencies]
+nrm-core-prototype = { path = "../core-prototype" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
