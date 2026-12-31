@@ -37,6 +37,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Generate core prototype lockfile
+        if: matrix.crate == 'core-prototype'
+        working-directory: core-prototype
+        run: cargo generate-lockfile
       - name: Check formatting
         working-directory: ${{ matrix.crate }}
         run: cargo fmt --all -- --check
