@@ -1,0 +1,9 @@
+[package]
+name = "black-chain-network-prototype"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Bounded TCP peer handshake prototype for Black Chain"
+
+[lib]
+path = "src/lib.rs"
