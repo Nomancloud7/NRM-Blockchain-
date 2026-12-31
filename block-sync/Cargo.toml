@@ -1,0 +1,13 @@
+[package]
+name = "nrm-block-sync"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Bounded canonical block decoding and validation for peer synchronization"
+
+[dependencies]
+nrm-core-prototype = { path = "../core-prototype" }
+black-chain-transaction-crypto = { path = "../transaction-crypto" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
