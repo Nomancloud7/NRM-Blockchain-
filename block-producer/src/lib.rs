@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn invalid_pending_transaction_cannot_change_live_ledger() {
-        let (mut ledger, alice) = fixture();
+        let (ledger, alice) = fixture();
         let mut producer = BlockProducer::new(10, 5).unwrap();
         let tx = SignedTransfer::sign([8; 32], "bob".into(), 10, 0, &alice).unwrap();
         producer.submit(tx).unwrap();
