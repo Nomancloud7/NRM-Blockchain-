@@ -1,0 +1,10 @@
+[package]
+name = "nrm-block-producer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Deterministic local block proposal and pending signed-transfer queue"
+
+[dependencies]
+nrm-core-prototype = { path = "../core-prototype" }
+black-chain-transaction-crypto = { path = "../transaction-crypto" }
