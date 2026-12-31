@@ -40,7 +40,7 @@ impl fmt::Display for StoreError {
         match self {
             Self::Io(error) => write!(f, "storage I/O error: {error}"),
             Self::Json(error) => write!(f, "invalid storage JSON: {error}"),
-            Self::UnsupportedVersion(version) => write!(f, "unsupported storage version: {version}"),
+            Self::UnsupportedVersion(version) => {\n                write!(f, "unsupported storage version: {version}")\n            }
             Self::StoreTooLarge => write!(f, "storage file exceeds the 64 MiB limit"),
             Self::EmptyPath => write!(f, "storage path has no file name"),
             Self::AlreadyExists => write!(f, "storage file already exists"),
@@ -64,16 +64,16 @@ impl Error for StoreError {
 }
 
 impl From<std::io::Error> for StoreError {
-    fn from(error: std::io::Error) -> Self { Self::Io(error) }
+    fn from(error: std::io::Error) -> Self {\n        Self::Io(error)\n    }
 }
 impl From<serde_json::Error> for StoreError {
-    fn from(error: serde_json::Error) -> Self { Self::Json(error) }
+    fn from(error: serde_json::Error) -> Self {\n        Self::Json(error)\n    }
 }
 impl From<LedgerError> for StoreError {
-    fn from(error: LedgerError) -> Self { Self::Ledger(error) }
+    fn from(error: LedgerError) -> Self {\n        Self::Ledger(error)\n    }
 }
 impl From<SyncError> for StoreError {
-    fn from(error: SyncError) -> Self { Self::Codec(error) }
+    fn from(error: SyncError) -> Self {\n        Self::Codec(error)\n    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -105,8 +105,8 @@ impl SignedLedgerStore {
         allocations: Vec<(String, u64)>,
     ) -> Result<Self, StoreError> {
         let path = path.as_ref().to_path_buf();
-        if path.file_name().is_none() { return Err(StoreError::EmptyPath); }
-        if path.exists() { return Err(StoreError::AlreadyExists); }
+        if path.file_name().is_none() {\n            return Err(StoreError::EmptyPath);\n        }
+        if path.exists() {\n            return Err(StoreError::AlreadyExists);\n        }
         let ledger = SignedLedger::new(chain_id, allocations.clone())?;
         let store = Self {
             path,
@@ -124,20 +124,20 @@ impl SignedLedgerStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         let path = path.as_ref().to_path_buf();
         let metadata = fs::metadata(&path)?;
-        if metadata.len() > MAX_STORE_BYTES { return Err(StoreError::StoreTooLarge); }
+        if metadata.len() > MAX_STORE_BYTES {\n            return Err(StoreError::StoreTooLarge);\n        }
 
         let mut file = OpenOptions::new().read(true).open(&path)?;
         let mut bytes = Vec::new();
         file.take(MAX_STORE_BYTES + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_STORE_BYTES { return Err(StoreError::StoreTooLarge); }
+        if bytes.len() as u64 > MAX_STORE_BYTES {\n            return Err(StoreError::StoreTooLarge);\n        }
 
         let snapshot: Snapshot = serde_json::from_slice(&bytes)?;
         if snapshot.format_version != FORMAT_VERSION {
             return Err(StoreError::UnsupportedVersion(snapshot.format_version));
         }
-        if snapshot.blocks.len() > MAX_BLOCKS { return Err(StoreError::TooManyBlocks); }
+        if snapshot.blocks.len() > MAX_BLOCKS {\n            return Err(StoreError::TooManyBlocks);\n        }
 
-        let mut ledger = SignedLedger::new(snapshot.chain_id, snapshot.genesis_allocations.clone())?;
+        let mut ledger =\n            SignedLedger::new(snapshot.chain_id, snapshot.genesis_allocations.clone())?;
         let mut blocks = Vec::with_capacity(snapshot.blocks.len());
         let mut last_timestamp = 0;
         let mut parent = [0; 32];
@@ -166,7 +166,7 @@ impl SignedLedgerStore {
 
     /// Validate and durably append the next block. State changes only after atomic save.
     pub fn append_block(&mut self, block: SignedBlock) -> Result<(), StoreError> {
-        if self.blocks.len() >= MAX_BLOCKS { return Err(StoreError::TooManyBlocks); }
+        if self.blocks.len() >= MAX_BLOCKS {\n            return Err(StoreError::TooManyBlocks);\n        }
         let expected_height = u64::try_from(self.blocks.len() + 1)
             .map_err(|_| StoreError::TooManyBlocks)?;
         let parent = self.blocks.last().map(|item| item.hash).unwrap_or([0; 32]);
@@ -184,9 +184,9 @@ impl SignedLedgerStore {
         Ok(())
     }
 
-    pub fn ledger(&self) -> &SignedLedger { &self.ledger }
-    pub fn blocks(&self) -> &[SignedBlock] { &self.blocks }
-    pub fn chain_id(&self) -> [u8; 32] { self.chain_id }
+    pub fn ledger(&self) -> &SignedLedger {\n        &self.ledger\n    }
+    pub fn blocks(&self) -> &[SignedBlock] {\n        &self.blocks\n    }
+    pub fn chain_id(&self) -> [u8; 32] {\n        self.chain_id\n    }
 
     fn persist(&self, blocks: &[SignedBlock]) -> Result<(), StoreError> {
         let mut encoded_blocks = Vec::with_capacity(blocks.len());
@@ -200,11 +200,11 @@ impl SignedLedgerStore {
             blocks: encoded_blocks,
         };
         let bytes = serde_json::to_vec(&snapshot)?;
-        if bytes.len() as u64 > MAX_STORE_BYTES { return Err(StoreError::StoreTooLarge); }
+        if bytes.len() as u64 > MAX_STORE_BYTES {\n            return Err(StoreError::StoreTooLarge);\n        }
 
         let temporary = temporary_path(&self.path)?;
         let result = (|| -> Result<(), StoreError> {
-            let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            let mut file = OpenOptions::new()\n                .write(true)\n                .create_new(true)\n                .open(&temporary)?;
             file.write_all(&bytes)?;
             file.sync_all()?;
             drop(file);
@@ -216,14 +216,14 @@ impl SignedLedgerStore {
             }
             Ok(())
         })();
-        if result.is_err() { let _ = fs::remove_file(&temporary); }
+        if result.is_err() {\n            let _ = fs::remove_file(&temporary);\n        }
         result
     }
 }
 
 fn temporary_path(path: &Path) -> Result<PathBuf, StoreError> {
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let name = path.file_name().ok_or(StoreError::EmptyPath)?.to_string_lossy();
+    let name = path\n        .file_name()\n        .ok_or(StoreError::EmptyPath)?\n        .to_string_lossy();
     Ok(path.with_file_name(format!(".{name}.tmp-{}-{sequence}", std::process::id())))
 }
 
@@ -238,7 +238,7 @@ fn encode_hex(bytes: &[u8]) -> String {
 }
 
 fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
-    if value.len() % 2 != 0 { return Err("odd-length block hex".to_owned()); }
+    if value.len() % 2 != 0 {\n        return Err("odd-length block hex".to_owned());\n    }
     let mut output = Vec::with_capacity(value.len() / 2);
     for pair in value.as_bytes().chunks_exact(2) {
         let high = hex_nibble(pair[0]).ok_or_else(|| "invalid block hex".to_owned())?;
@@ -266,13 +266,13 @@ mod tests {
 
     static TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-    fn key(seed: u8) -> SigningKey { SigningKey::from_bytes(&[seed; 32]) }
+    fn key(seed: u8) -> SigningKey {\n        SigningKey::from_bytes(&[seed; 32])\n    }
     fn account(key: &SigningKey) -> String {
         encode_hex(&key.verifying_key().to_bytes())
     }
     fn path() -> PathBuf {
         let id = TEST_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!("nrm-signed-ledger-{}-{id}.json", std::process::id()))
+        std::env::temp_dir().join(format!(\n            "nrm-signed-ledger-{}-{id}.json",\n            std::process::id()\n        ))
     }
     fn fixture() -> (PathBuf, SigningKey, Vec<(String, u64)>) {
         let alice = key(44);
@@ -285,7 +285,7 @@ mod tests {
         let (path, alice, allocations) = fixture();
         let mut store = SignedLedgerStore::create(&path, [7; 32], allocations).unwrap();
         let transfer = SignedTransfer::sign([7; 32], "bob".into(), 30, 0, &alice).unwrap();
-        store.append_block(SignedBlock::new(1, 10, [0; 32], vec![transfer])).unwrap();
+        store\n            .append_block(SignedBlock::new(1, 10, [0; 32], vec![transfer]))\n            .unwrap();
 
         let reopened = SignedLedgerStore::open(&path).unwrap();
         assert_eq!(reopened.ledger().balance_of("bob"), 30);
@@ -317,13 +317,13 @@ mod tests {
         let mut snapshot: Snapshot = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         snapshot.format_version += 1;
         fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
-        assert!(matches!(SignedLedgerStore::open(&path), Err(StoreError::UnsupportedVersion(2))));
+        assert!(matches!(\n            SignedLedgerStore::open(&path),\n            Err(StoreError::UnsupportedVersion(2))\n        ));
         fs::remove_file(path).unwrap();
 
         let (path, alice, allocations) = fixture();
         let mut store = SignedLedgerStore::create(&path, [7; 32], allocations).unwrap();
         let transfer = SignedTransfer::sign([7; 32], "bob".into(), 30, 0, &alice).unwrap();
-        store.append_block(SignedBlock::new(1, 10, [0; 32], vec![transfer])).unwrap();
+        store\n            .append_block(SignedBlock::new(1, 10, [0; 32], vec![transfer]))\n            .unwrap();
         let mut snapshot: Snapshot = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         snapshot.blocks[0].replace_range(0..2, "00");
         fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
@@ -335,7 +335,7 @@ mod tests {
     fn refuses_to_overwrite_an_existing_store() {
         let (path, _alice, allocations) = fixture();
         SignedLedgerStore::create(&path, [7; 32], allocations.clone()).unwrap();
-        assert!(matches!(SignedLedgerStore::create(&path, [7; 32], allocations), Err(StoreError::AlreadyExists)));
+        assert!(matches!(\n            SignedLedgerStore::create(&path, [7; 32], allocations),\n            Err(StoreError::AlreadyExists)\n        ));
         fs::remove_file(path).unwrap();
     }
 }
