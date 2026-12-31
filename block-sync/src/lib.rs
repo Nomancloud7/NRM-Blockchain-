@@ -79,7 +79,9 @@ pub fn decode_signed_block(bytes: &[u8]) -> Result<SignedBlock, SyncError> {
     }
     let version = cursor.u16()?;
     if version != FORMAT_VERSION {
-        return Err(SyncError::InvalidEncoding("unsupported block format version"));
+        return Err(SyncError::InvalidEncoding(
+            "unsupported block format version",
+        ));
     }
     let height = cursor.u64()?;
     let timestamp = cursor.u64()?;
@@ -228,7 +230,11 @@ mod tests {
         let alice = key(42);
         let ledger = SignedLedger::new([3; 32], vec![(account(&alice), 100)]).unwrap();
         let transfer = SignedTransfer::sign([3; 32], "bob".into(), 25, 0, &alice).unwrap();
-        (SignedBlock::new(1, 10, [0; 32], vec![transfer]), ledger, alice)
+        (
+            SignedBlock::new(1, 10, [0; 32], vec![transfer]),
+            ledger,
+            alice,
+        )
     }
 
     #[test]
@@ -236,16 +242,18 @@ mod tests {
         let (block, _ledger, _alice) = fixture();
         let bytes = encode_signed_block(&block).unwrap();
         assert_eq!(decode_signed_block(&bytes).unwrap(), block);
-        assert_eq!(encode_signed_block(&decode_signed_block(&bytes).unwrap()).unwrap(), bytes);
+        assert_eq!(
+            encode_signed_block(&decode_signed_block(&bytes).unwrap()).unwrap(),
+            bytes
+        );
     }
 
     #[test]
     fn received_block_applies_only_after_full_validation() {
         let (block, mut ledger, alice) = fixture();
         let bytes = encode_signed_block(&block).unwrap();
-        let accepted = validate_received_block(
-            &bytes, block.hash, 1, 0, [0; 32], &mut ledger,
-        ).unwrap();
+        let accepted =
+            validate_received_block(&bytes, block.hash, 1, 0, [0; 32], &mut ledger).unwrap();
         assert_eq!(accepted, block);
         assert_eq!(ledger.balance_of("bob"), 25);
         assert_eq!(ledger.balance_of(&account(&alice)), 75);
