@@ -24,7 +24,11 @@ pub struct NetworkConfig {
 
 impl NetworkConfig {
     pub fn new(chain_id: [u8; 32], timeout: Duration) -> Self {
-        Self { chain_id, protocol_version: PROTOCOL_VERSION, timeout }
+        Self {
+            chain_id,
+            protocol_version: PROTOCOL_VERSION,
+            timeout,
+        }
     }
 }
 
@@ -48,8 +52,10 @@ impl std::fmt::Display for NetworkError {
         match self {
             Self::Io(error) => write!(f, "network I/O error: {error}"),
             Self::InvalidFrame(reason) => write!(f, "invalid network frame: {reason}"),
-            Self::UnsupportedVersion { expected, received } =>
-                write!(f, "protocol version mismatch: expected {expected}, received {received}"),
+            Self::UnsupportedVersion { expected, received } => write!(
+                f,
+                "protocol version mismatch: expected {expected}, received {received}"
+            ),
             Self::WrongChain => write!(f, "peer belongs to a different chain"),
         }
     }
@@ -57,14 +63,13 @@ impl std::fmt::Display for NetworkError {
 
 impl std::error::Error for NetworkError {}
 impl From<io::Error> for NetworkError {
-    fn from(value: io::Error) -> Self { Self::Io(value) }
+    fn from(value: io::Error) -> Self {
+        Self::Io(value)
+    }
 }
 
 /// Connect and complete the initial chain/version handshake before returning the stream.
-pub fn connect_peer(
-    address: SocketAddr,
-    config: NetworkConfig,
-) -> Result<TcpStream, NetworkError> {
+pub fn connect_peer(address: SocketAddr, config: NetworkConfig) -> Result<TcpStream, NetworkError> {
     let stream = TcpStream::connect_timeout(&address, config.timeout)?;
     stream.set_read_timeout(Some(config.timeout))?;
     stream.set_write_timeout(Some(config.timeout))?;
@@ -73,10 +78,7 @@ pub fn connect_peer(
 }
 
 /// Complete the same handshake on an already accepted TCP stream.
-pub fn accept_peer(
-    stream: TcpStream,
-    config: NetworkConfig,
-) -> Result<TcpStream, NetworkError> {
+pub fn accept_peer(stream: TcpStream, config: NetworkConfig) -> Result<TcpStream, NetworkError> {
     stream.set_read_timeout(Some(config.timeout))?;
     stream.set_write_timeout(Some(config.timeout))?;
     perform_handshake(&stream, config)?;
@@ -131,22 +133,31 @@ pub fn send_message<W: Write>(writer: &mut W, message: &Message) -> Result<(), N
 pub fn receive_message<R: Read>(reader: &mut R) -> Result<Message, NetworkError> {
     let payload = read_frame(reader)?;
     match payload.first().copied() {
-        Some(PING_TAG) if payload.len() == 9 =>
-            Ok(Message::Ping { nonce: read_u64(&payload[1..9]) }),
-        Some(PONG_TAG) if payload.len() == 9 =>
-            Ok(Message::Pong { nonce: read_u64(&payload[1..9]) }),
+        Some(PING_TAG) if payload.len() == 9 => Ok(Message::Ping {
+            nonce: read_u64(&payload[1..9]),
+        }),
+        Some(PONG_TAG) if payload.len() == 9 => Ok(Message::Pong {
+            nonce: read_u64(&payload[1..9]),
+        }),
         Some(STATUS_TAG) if payload.len() == 41 => {
             let mut tip_hash = [0u8; 32];
             tip_hash.copy_from_slice(&payload[9..41]);
-            Ok(Message::Status { height: read_u64(&payload[1..9]), tip_hash })
+            Ok(Message::Status {
+                height: read_u64(&payload[1..9]),
+                tip_hash,
+            })
         }
-        _ => Err(NetworkError::InvalidFrame("unknown message tag or invalid message length")),
+        _ => Err(NetworkError::InvalidFrame(
+            "unknown message tag or invalid message length",
+        )),
     }
 }
 
 fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), NetworkError> {
     if payload.is_empty() || payload.len() > MAX_FRAME_BYTES {
-        return Err(NetworkError::InvalidFrame("frame length is outside permitted bounds"));
+        return Err(NetworkError::InvalidFrame(
+            "frame length is outside permitted bounds",
+        ));
     }
     writer.write_all(&(payload.len() as u32).to_be_bytes())?;
     writer.write_all(payload)?;
@@ -159,7 +170,9 @@ fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, NetworkError> {
     reader.read_exact(&mut length)?;
     let length = u32::from_be_bytes(length) as usize;
     if length == 0 || length > MAX_FRAME_BYTES {
-        return Err(NetworkError::InvalidFrame("frame length is outside permitted bounds"));
+        return Err(NetworkError::InvalidFrame(
+            "frame length is outside permitted bounds",
+        ));
     }
     let mut payload = vec![0u8; length];
     reader.read_exact(&mut payload)?;
@@ -179,7 +192,10 @@ mod tests {
         let messages = [
             Message::Ping { nonce: 42 },
             Message::Pong { nonce: u64::MAX },
-            Message::Status { height: 7, tip_hash: [0xabu8; 32] },
+            Message::Status {
+                height: 7,
+                tip_hash: [0xabu8; 32],
+            },
         ];
         for message in messages {
             let mut bytes = Vec::new();
