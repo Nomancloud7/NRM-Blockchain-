@@ -18,6 +18,7 @@ pub enum LedgerError {
     DuplicateGenesisAccount,
     InvalidGenesisAccount,
     InvalidGenesisAmount,
+    SelfTransfer,
 }
 
 #[derive(Clone, Debug)]
@@ -65,6 +66,9 @@ impl SignedLedger {
             .map_err(LedgerError::InvalidSignature)?;
         let sender = encode_hex(&transfer.sender);
         let recipient = &transfer.recipient;
+        if sender == *recipient {
+            return Err(LedgerError::SelfTransfer);
+        }
 
         let expected = self.next_nonce(&sender);
         if transfer.nonce != expected {
@@ -180,6 +184,16 @@ mod tests {
         assert_eq!(ledger.balance_of(&account(&alice)), 100);
         assert_eq!(ledger.balance_of("bob"), 0);
         assert_eq!(ledger.next_nonce(&account(&alice)), 0);
+    }
+
+    #[test]
+    fn rejects_self_transfer_without_changing_state() {
+        let (mut ledger, alice) = ledger();
+        let own_account = account(&alice);
+        let transfer = SignedTransfer::sign([9; 32], own_account.clone(), 30, 0, &alice).unwrap();
+        assert_eq!(ledger.apply(&transfer), Err(LedgerError::SelfTransfer));
+        assert_eq!(ledger.balance_of(&own_account), 100);
+        assert_eq!(ledger.next_nonce(&own_account), 0);
     }
 
     #[test]
