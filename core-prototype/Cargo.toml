@@ -7,3 +7,4 @@ description = "Local NRM Layer 1 learning prototype"
 
 [dependencies]
 sha2 = "=0.11.3"
+black-chain-transaction-crypto = { path = "../transaction-crypto" }
