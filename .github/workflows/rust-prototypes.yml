@@ -37,7 +37,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Generate core prototype lockfile
+      - name: Generate crate lockfile
         if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage'
         working-directory: core-prototype
         run: cargo generate-lockfile
