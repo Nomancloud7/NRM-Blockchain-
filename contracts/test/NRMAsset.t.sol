@@ -6,6 +6,7 @@ import {NRMAssetFactory} from "../src/NRMAssetFactory.sol";
 
 interface Vm {
     function prank(address sender) external;
+    function expectRevert() external;
     function expectRevert(bytes4 revertData) external;
 }
 
@@ -13,14 +14,16 @@ contract NRMAssetTest {
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function testInitialSupplyAndDecimals() external {
-        NRMAsset token = new NRMAsset("NRM Dollar", "NRMD", 6, 1_000, address(this));
+        NRMAsset token =
+            new NRMAsset("NRM Dollar", "NRMD", 6, 1_000, address(this));
         require(token.decimals() == 6, "decimals");
         require(token.totalSupply() == 1_000_000_000, "supply");
         require(token.balanceOf(address(this)) == 1_000_000_000, "owner balance");
     }
 
     function testTransferAndAllowanceFlow() external {
-        NRMAsset token = new NRMAsset("NRM Asset", "NRMA", 18, 500, address(this));
+        NRMAsset token =
+            new NRMAsset("NRM Asset", "NRMA", 18, 500, address(this));
         address alice = address(0xA11CE);
         address bob = address(0xB0B);
 
@@ -37,14 +40,15 @@ contract NRMAssetTest {
     }
 
     function testOnlyOwnerCanMint() external {
-        NRMAsset token = new NRMAsset("NRM Asset", "NRMA", 2, 10, address(this));
+        NRMAsset token =
+            new NRMAsset("NRM Asset", "NRMA", 2, 10, address(this));
         address alice = address(0xA11CE);
 
         token.mint(alice, 5);
         require(token.balanceOf(alice) == 500, "mint amount");
 
-        vm.prank(alice);
         vm.expectRevert();
+        vm.prank(alice);
         token.mint(alice, 1);
     }
 
@@ -55,7 +59,8 @@ contract NRMAssetTest {
 
     function testFactoryCreatesIndependentAssetOwnedByCreator() external {
         NRMAssetFactory factory = new NRMAssetFactory();
-        address assetAddress = factory.createAsset("Community Token", "COMM", 4, 2_500);
+        address assetAddress =
+            factory.createAsset("Community Token", "COMM", 4, 2_500);
         NRMAsset token = NRMAsset(assetAddress);
 
         require(token.owner() == address(this), "creator is not owner");
