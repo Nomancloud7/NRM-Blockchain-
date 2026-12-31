@@ -1,0 +1,8 @@
+[package]
+name = "nrm-core-prototype"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Dependency-free local NRM Layer 1 learning prototype"
+
+[dependencies]
