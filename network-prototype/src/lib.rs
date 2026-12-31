@@ -9,11 +9,15 @@ use std::time::Duration;
 
 const MAGIC: &[u8; 4] = b"BCHN";
 pub const PROTOCOL_VERSION: u16 = 1;
-pub const MAX_FRAME_BYTES: usize = 128;
+pub const MAX_FRAME_BYTES: usize = 1_048_576;
 const HELLO_TAG: u8 = 0;
 const PING_TAG: u8 = 1;
 const PONG_TAG: u8 = 2;
 const STATUS_TAG: u8 = 3;
+const BLOCK_ANNOUNCE_TAG: u8 = 4;
+const GET_BLOCK_TAG: u8 = 5;
+const BLOCK_DATA_TAG: u8 = 6;
+const BLOCK_DATA_HEADER_BYTES: usize = 1 + 32 + 4;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NetworkConfig {
@@ -34,9 +38,28 @@ impl NetworkConfig {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Message {
-    Ping { nonce: u64 },
-    Pong { nonce: u64 },
-    Status { height: u64, tip_hash: [u8; 32] },
+    Ping {
+        nonce: u64,
+    },
+    Pong {
+        nonce: u64,
+    },
+    Status {
+        height: u64,
+        tip_hash: [u8; 32],
+    },
+    BlockAnnounce {
+        height: u64,
+        block_hash: [u8; 32],
+    },
+    GetBlock {
+        block_hash: [u8; 32],
+    },
+    /// Opaque bounded block bytes. The receiving chain must decode and validate them.
+    BlockData {
+        block_hash: [u8; 32],
+        data: Vec<u8>,
+    },
 }
 
 #[derive(Debug)]
@@ -126,6 +149,26 @@ pub fn send_message<W: Write>(writer: &mut W, message: &Message) -> Result<(), N
             payload.extend_from_slice(&height.to_be_bytes());
             payload.extend_from_slice(tip_hash);
         }
+        Message::BlockAnnounce { height, block_hash } => {
+            payload.push(BLOCK_ANNOUNCE_TAG);
+            payload.extend_from_slice(&height.to_be_bytes());
+            payload.extend_from_slice(block_hash);
+        }
+        Message::GetBlock { block_hash } => {
+            payload.push(GET_BLOCK_TAG);
+            payload.extend_from_slice(block_hash);
+        }
+        Message::BlockData { block_hash, data } => {
+            if data.is_empty() || data.len() > MAX_FRAME_BYTES - BLOCK_DATA_HEADER_BYTES {
+                return Err(NetworkError::InvalidFrame(
+                    "block payload is outside permitted bounds",
+                ));
+            }
+            payload.push(BLOCK_DATA_TAG);
+            payload.extend_from_slice(block_hash);
+            payload.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            payload.extend_from_slice(data);
+        }
     }
     write_frame(writer, &payload)
 }
@@ -145,6 +188,32 @@ pub fn receive_message<R: Read>(reader: &mut R) -> Result<Message, NetworkError>
             Ok(Message::Status {
                 height: read_u64(&payload[1..9]),
                 tip_hash,
+            })
+        }
+        Some(BLOCK_ANNOUNCE_TAG) if payload.len() == 41 => {
+            let mut block_hash = [0u8; 32];
+            block_hash.copy_from_slice(&payload[9..41]);
+            Ok(Message::BlockAnnounce {
+                height: read_u64(&payload[1..9]),
+                block_hash,
+            })
+        }
+        Some(GET_BLOCK_TAG) if payload.len() == 33 => {
+            let mut block_hash = [0u8; 32];
+            block_hash.copy_from_slice(&payload[1..33]);
+            Ok(Message::GetBlock { block_hash })
+        }
+        Some(BLOCK_DATA_TAG) if payload.len() >= BLOCK_DATA_HEADER_BYTES => {
+            let mut block_hash = [0u8; 32];
+            block_hash.copy_from_slice(&payload[1..33]);
+            let data_len =
+                u32::from_be_bytes(payload[33..37].try_into().expect("four-byte length")) as usize;
+            if data_len == 0 || data_len != payload.len() - BLOCK_DATA_HEADER_BYTES {
+                return Err(NetworkError::InvalidFrame("block payload length mismatch"));
+            }
+            Ok(Message::BlockData {
+                block_hash,
+                data: payload[BLOCK_DATA_HEADER_BYTES..].to_vec(),
             })
         }
         _ => Err(NetworkError::InvalidFrame(
@@ -196,12 +265,48 @@ mod tests {
                 height: 7,
                 tip_hash: [0xabu8; 32],
             },
+            Message::BlockAnnounce {
+                height: 8,
+                block_hash: [0x11; 32],
+            },
+            Message::GetBlock {
+                block_hash: [0x22; 32],
+            },
+            Message::BlockData {
+                block_hash: [0x33; 32],
+                data: vec![0x44; 256],
+            },
         ];
         for message in messages {
             let mut bytes = Vec::new();
             send_message(&mut bytes, &message).unwrap();
             assert_eq!(receive_message(&mut bytes.as_slice()).unwrap(), message);
         }
+    }
+
+    #[test]
+    fn rejects_empty_and_oversized_block_payloads() {
+        let mut bytes = Vec::new();
+        assert!(matches!(
+            send_message(
+                &mut bytes,
+                &Message::BlockData {
+                    block_hash: [1; 32],
+                    data: vec![],
+                }
+            ),
+            Err(NetworkError::InvalidFrame(_))
+        ));
+        assert!(matches!(
+            send_message(
+                &mut bytes,
+                &Message::BlockData {
+                    block_hash: [1; 32],
+                    data: vec![0; MAX_FRAME_BYTES],
+                }
+            ),
+            Err(NetworkError::InvalidFrame(_))
+        ));
     }
 
     #[test]
