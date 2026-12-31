@@ -6,7 +6,8 @@ on:
     paths:
       - "core-prototype/**"
       - "network-prototype/**"
-      - "transaction-crypto/**"\n      - "block-storage/**"
+      - "transaction-crypto/**"
+      - "block-storage/**"
       - ".github/workflows/rust-prototypes.yml"
   pull_request:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - "core-prototype/**"
       - "network-prototype/**"
       - "transaction-crypto/**"
+      - "block-storage/**"
       - ".github/workflows/rust-prototypes.yml"
   workflow_dispatch:
 
@@ -39,7 +41,7 @@ jobs:
           components: rustfmt, clippy
       - name: Generate crate lockfile
         if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage'
-        working-directory: core-prototype
+        working-directory: ${{ matrix.crate }}
         run: cargo generate-lockfile
       - name: Check formatting
         working-directory: ${{ matrix.crate }}
