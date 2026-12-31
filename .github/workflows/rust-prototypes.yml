@@ -11,6 +11,7 @@ on:
       - "block-producer/**"
       - "block-sync/**"
       - "signed-ledger-storage/**"
+      - "node-sync/**"
       - ".github/workflows/rust-prototypes.yml"
   pull_request:
     branches: [main]
@@ -38,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [core-prototype, network-prototype, transaction-crypto, block-storage, block-producer, block-sync, signed-ledger-storage]
+        crate: [core-prototype, network-prototype, transaction-crypto, block-storage, block-producer, block-sync, signed-ledger-storage, node-sync]
     steps:
       - uses: actions/checkout@v4
       - name: Install stable Rust
@@ -46,7 +47,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - name: Generate crate lockfile
-        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage'
+        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage' || matrix.crate == 'node-sync'
         working-directory: ${{ matrix.crate }}
         run: cargo generate-lockfile
       - name: Check formatting
