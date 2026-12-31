@@ -1,0 +1,9 @@
+[package]
+name = "black-chain-transaction-crypto"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Experimental signed transaction encoding and verification for Black Chain"
+
+[dependencies]
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
