@@ -1,0 +1,9 @@
+[package]
+name = "nrm-peer-auth"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Chain-bound Ed25519 peer identity proofs and replay guard"
+
+[dependencies]
+ed25519-dalek = "2.1.1"
