@@ -1,0 +1,38 @@
+name: Solidity contract validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/solidity-contracts.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/solidity-contracts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+      - name: Install pinned OpenZeppelin Contracts
+        run: |
+          mkdir -p lib
+          git clone --depth 1 --branch v5.1.0 https://github.com/OpenZeppelin/openzeppelin-contracts lib/openzeppelin-contracts
+      - name: Check Solidity formatting
+        working-directory: contracts
+        run: forge fmt --check
+      - name: Compile contracts
+        working-directory: contracts
+        run: forge build --sizes
+      - name: Run contract tests
+        working-directory: contracts
+        run: forge test -vvv
