@@ -23,6 +23,7 @@ on:
       - "block-producer/**"
       - "block-sync/**"
       - "signed-ledger-storage/**"
+      - "node-sync/**"
       - ".github/workflows/rust-prototypes.yml"
   workflow_dispatch:
 
