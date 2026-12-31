@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+mod persistence;
+pub use persistence::{load_chain, save_chain, GenesisConfig, StorageError};
+
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fmt;
@@ -11,14 +15,14 @@ const TRANSACTION_ID_DOMAIN: &[u8] = b"NRM-LOCAL-PROTOTYPE-TX-V1\0";
 const BLOCK_HASH_DOMAIN: &[u8] = b"NRM-LOCAL-PROTOTYPE-BLOCK-V2\0";
 
 /// A value allocation used only to initialize a local prototype chain.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct GenesisAllocation {
     pub recipient: String,
     pub amount: u64,
 }
 
 /// The only supported post-genesis transaction is a simple value transfer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Transaction {
     Transfer {
         sender: String,
@@ -109,7 +113,7 @@ impl Transaction {
 }
 
 /// One locally stored block. The hash is a content identifier, not consensus proof.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Block {
     pub height: u64,
     pub timestamp: u64,
