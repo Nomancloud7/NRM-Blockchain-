@@ -4,7 +4,7 @@
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 
-const DOMAIN: &[u8] = b"BLACK-CHAIN-TRANSACTION-V1\\0";
+const DOMAIN: &[u8] = b"BLACK-CHAIN-TRANSACTION-V1\0";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SignedTransfer {
@@ -38,7 +38,14 @@ impl SignedTransfer {
         let sender = signing_key.verifying_key().to_bytes();
         let message = signing_message(&chain_id, &sender, &recipient, amount, nonce);
         let signature = signing_key.sign(&message).to_bytes();
-        Ok(Self { chain_id, sender, recipient, amount, nonce, signature })
+        Ok(Self {
+            chain_id,
+            sender,
+            recipient,
+            amount,
+            nonce,
+            signature,
+        })
     }
 
     /// Verify chain binding, fields, sender key and Ed25519 signature.
@@ -112,14 +119,20 @@ mod tests {
 
         let mut changed = transfer;
         changed.amount = 26;
-        assert_eq!(changed.verify(&[7; 32]), Err(TransactionError::InvalidSignature));
+        assert_eq!(
+            changed.verify(&[7; 32]),
+            Err(TransactionError::InvalidSignature)
+        );
     }
 
     #[test]
     fn rejects_signature_from_another_key() {
         let mut transfer = SignedTransfer::sign([7; 32], "bob".into(), 25, 0, &key(3)).unwrap();
         transfer.sender = key(4).verifying_key().to_bytes();
-        assert_eq!(transfer.verify(&[7; 32]), Err(TransactionError::InvalidSignature));
+        assert_eq!(
+            transfer.verify(&[7; 32]),
+            Err(TransactionError::InvalidSignature)
+        );
     }
 
     #[test]
@@ -138,6 +151,9 @@ mod tests {
     fn nonce_is_covered_by_signature() {
         let mut transfer = SignedTransfer::sign([7; 32], "bob".into(), 25, 2, &key(3)).unwrap();
         transfer.nonce = 3;
-        assert_eq!(transfer.verify(&[7; 32]), Err(TransactionError::InvalidSignature));
+        assert_eq!(
+            transfer.verify(&[7; 32]),
+            Err(TransactionError::InvalidSignature)
+        );
     }
 }
