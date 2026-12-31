@@ -763,3 +763,6 @@ mod tests {
         assert_eq!(chain.balance_of("bob"), u64::MAX);
     }
 }
+
+/// Stateful Ed25519 signed-transfer validation prototype.
+pub mod signed_ledger;
