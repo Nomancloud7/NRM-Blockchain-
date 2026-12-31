@@ -20,31 +20,16 @@ contract NRMAssetFactory {
     error EmptySymbol();
     error ZeroInitialSupply();
 
-    function createAsset(
-        string calldata name_,
-        string calldata symbol_,
-        uint8 decimals_,
-        uint256 initialSupply_
-    ) external returns (address asset) {
+    function createAsset(string calldata name_, string calldata symbol_, uint8 decimals_, uint256 initialSupply_)
+        external
+        returns (address asset)
+    {
         if (bytes(name_).length == 0) revert EmptyName();
         if (bytes(symbol_).length == 0) revert EmptySymbol();
         if (initialSupply_ == 0) revert ZeroInitialSupply();
 
-        NRMAsset token = new NRMAsset(
-            name_,
-            symbol_,
-            decimals_,
-            initialSupply_,
-            msg.sender
-        );
+        NRMAsset token = new NRMAsset(name_, symbol_, decimals_, initialSupply_, msg.sender);
         asset = address(token);
-        emit AssetCreated(
-            msg.sender,
-            asset,
-            name_,
-            symbol_,
-            decimals_,
-            initialSupply_
-        );
+        emit AssetCreated(msg.sender, asset, name_, symbol_, decimals_, initialSupply_);
     }
 }
