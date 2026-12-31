@@ -9,6 +9,7 @@ on:
       - "transaction-crypto/**"
       - "block-storage/**"
       - "block-producer/**"
+      - "block-sync/**"
       - ".github/workflows/rust-prototypes.yml"
   pull_request:
     branches: [main]
@@ -17,6 +18,8 @@ on:
       - "network-prototype/**"
       - "transaction-crypto/**"
       - "block-storage/**"
+      - "block-producer/**"
+      - "block-sync/**"
       - ".github/workflows/rust-prototypes.yml"
   workflow_dispatch:
 
@@ -33,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [core-prototype, network-prototype, transaction-crypto, block-storage, block-producer]
+        crate: [core-prototype, network-prototype, transaction-crypto, block-storage, block-producer, block-sync]
     steps:
       - uses: actions/checkout@v4
       - name: Install stable Rust
@@ -41,7 +44,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - name: Generate crate lockfile
-        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer'
+        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync'
         working-directory: ${{ matrix.crate }}
         run: cargo generate-lockfile
       - name: Check formatting
