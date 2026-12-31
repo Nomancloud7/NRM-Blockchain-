@@ -142,7 +142,7 @@ impl SignedLedgerStore {
             return Err(StoreError::StoreTooLarge);
         }
 
-        let mut file = OpenOptions::new().read(true).open(&path)?;
+        let file = OpenOptions::new().read(true).open(&path)?;
         let mut bytes = Vec::new();
         file.take(MAX_STORE_BYTES + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 > MAX_STORE_BYTES {
@@ -288,7 +288,7 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, String> {
         return Err("odd-length block hex".to_owned());
     }
     let mut output = Vec::with_capacity(value.len() / 2);
-    for pair in value.as_bytes().chunks_exact(2) {
+    for pair in value.as_bytes().as_chunks::<2>().0 {
         let high = hex_nibble(pair[0]).ok_or_else(|| "invalid block hex".to_owned())?;
         let low = hex_nibble(pair[1]).ok_or_else(|| "invalid block hex".to_owned())?;
         output.push((high << 4) | low);
