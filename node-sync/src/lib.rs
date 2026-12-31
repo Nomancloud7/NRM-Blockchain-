@@ -365,7 +365,7 @@ mod tests {
         let receiver_path = path("tcp-receiver");
         let mut source =
             SignedLedgerStore::create(&source_path, [5; 32], allocations.clone()).unwrap();
-        let receiver = SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
+        SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
         let transfer =
             SignedTransfer::sign([5; 32], "tcp-recipient".into(), 30, 0, &signer).unwrap();
         let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
