@@ -4,7 +4,7 @@
 //! It validates announced height/hash, decodes bounded block data, and delegates
 //! durable validation to SignedLedgerStore. It is not consensus or peer authentication.
 
-use black_chain_network_prototype::{receive_message, send_message, Message, NetworkConfig, NetworkError};
+use black_chain_network_prototype::{receive_message, send_message, Message, NetworkError};
 use nrm_block_sync::{decode_signed_block, encode_signed_block};
 use nrm_signed_ledger_storage::{SignedLedgerStore, StoreError};
 use std::error::Error;
@@ -21,7 +21,6 @@ pub enum NodeSyncError {
     Store(StoreError),
     Codec(nrm_block_sync::SyncError),
     Network(NetworkError),
-
 }
 
 impl fmt::Display for NodeSyncError {
@@ -174,6 +173,7 @@ pub fn process_one_message(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use black_chain_network_prototype::NetworkConfig;
     use black_chain_transaction_crypto::SignedTransfer;
     use ed25519_dalek::SigningKey;
     use nrm_core_prototype::signed_ledger::SignedBlock;
@@ -415,5 +415,4 @@ mod tests {
         fs::remove_file(source_path).unwrap();
         fs::remove_file(receiver_path).unwrap();
     }
-
 }
