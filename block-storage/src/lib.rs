@@ -242,8 +242,8 @@ pub fn load_chain(path: impl AsRef<Path>) -> Result<Chain, StoreError> {
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    let mut chain = Chain::new(allocations)
-        .map_err(|error| StoreError::InvalidChain(error.to_string()))?;
+    let mut chain =
+        Chain::new(allocations).map_err(|error| StoreError::InvalidChain(error.to_string()))?;
     if chain.blocks().first() != Some(&genesis) {
         return Err(StoreError::InvalidChain(
             "genesis block hash or canonical contents do not match".to_owned(),
@@ -321,8 +321,7 @@ mod tests {
     fn rejects_tampered_block_contents() {
         let path = test_path();
         save_chain(&path, &sample_chain()).unwrap();
-        let mut stored: StoredChain =
-            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let mut stored: StoredChain = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         stored.blocks[1].transactions[0] = StoredTransaction::Transfer {
             sender: "alice".to_owned(),
             recipient: "bob".to_owned(),
@@ -331,18 +330,28 @@ mod tests {
         };
         fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
 
-        assert!(matches!(load_chain(&path), Err(StoreError::InvalidChain(_))));
+        assert!(matches!(
+            load_chain(&path),
+            Err(StoreError::InvalidChain(_))
+        ));
         fs::remove_file(path).unwrap();
     }
 
     #[test]
     fn rejects_unknown_format_version() {
         let path = test_path();
-        let mut stored: StoredChain =
-            serde_json::from_slice(&serde_json::to_vec(&StoredChain {
+        let mut stored: StoredChain = serde_json::from_slice(
+            &serde_json::to_vec(&StoredChain {
                 format_version: FORMAT_VERSION,
-                blocks: sample_chain().blocks().iter().map(StoredBlock::from).collect(),
-            }).unwrap()).unwrap();
+                blocks: sample_chain()
+                    .blocks()
+                    .iter()
+                    .map(StoredBlock::from)
+                    .collect(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
         stored.format_version = FORMAT_VERSION + 1;
         fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
 
