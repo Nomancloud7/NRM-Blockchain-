@@ -8,3 +8,6 @@ description = "Deterministic local block proposal and pending signed-transfer qu
 [dependencies]
 nrm-core-prototype = { path = "../core-prototype" }
 black-chain-transaction-crypto = { path = "../transaction-crypto" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1.1", features = ["rand_core"] }
