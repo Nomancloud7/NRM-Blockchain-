@@ -4,11 +4,12 @@
 //! It validates announced height/hash, decodes bounded block data, and delegates
 //! durable validation to SignedLedgerStore. It is not consensus or peer authentication.
 
-use black_chain_network_prototype::Message;
+use black_chain_network_prototype::{receive_message, send_message, Message, NetworkError};
 use nrm_block_sync::{decode_signed_block, encode_signed_block};
 use nrm_signed_ledger_storage::{SignedLedgerStore, StoreError};
 use std::error::Error;
 use std::fmt;
+use std::net::TcpStream;
 
 #[derive(Debug)]
 pub enum NodeSyncError {
@@ -19,6 +20,7 @@ pub enum NodeSyncError {
     AnnouncementMismatch,
     Store(StoreError),
     Codec(nrm_block_sync::SyncError),
+    Network(NetworkError),
 }
 
 impl fmt::Display for NodeSyncError {
@@ -38,6 +40,7 @@ impl fmt::Display for NodeSyncError {
             }
             Self::Store(error) => write!(f, "persistent ledger rejected block: {error}"),
             Self::Codec(error) => write!(f, "block codec rejected peer data: {error:?}"),
+            Self::Network(error) => write!(f, "peer transport failed: {error}"),
         }
     }
 }
@@ -47,6 +50,12 @@ impl Error for NodeSyncError {}
 impl From<StoreError> for NodeSyncError {
     fn from(error: StoreError) -> Self {
         Self::Store(error)
+    }
+}
+
+impl From<NetworkError> for NodeSyncError {
+    fn from(error: NetworkError) -> Self {
+        Self::Network(error)
     }
 }
 
@@ -145,9 +154,25 @@ impl NodeSyncSession {
     }
 }
 
+/// Receive one framed message, apply the session state machine, and send its response.
+/// The caller must first complete the chain/version handshake with connect_peer/accept_peer.
+pub fn process_one_message(
+    stream: &mut TcpStream,
+    session: &mut NodeSyncSession,
+    store: &mut SignedLedgerStore,
+) -> Result<Option<Message>, NodeSyncError> {
+    let incoming = receive_message(stream)?;
+    let response = session.handle_message(incoming, store)?;
+    if let Some(message) = response.as_ref() {
+        send_message(stream, message)?;
+    }
+    Ok(response)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use black_chain_network_prototype::NetworkConfig;
     use black_chain_transaction_crypto::SignedTransfer;
     use ed25519_dalek::SigningKey;
     use nrm_core_prototype::signed_ledger::SignedBlock;
@@ -325,5 +350,67 @@ mod tests {
             Err(NodeSyncError::UnknownBlock)
         ));
         fs::remove_file(store_path).unwrap();
+    }
+
+    #[test]
+    fn syncs_a_block_over_a_real_tcp_connection_after_chain_handshake() {
+        use black_chain_network_prototype::{accept_peer, connect_peer};
+        use std::net::TcpListener;
+        use std::thread;
+        use std::time::Duration;
+
+        let signer = key();
+        let allocations = vec![(account(&signer), 100)];
+        let source_path = path("tcp-source");
+        let receiver_path = path("tcp-receiver");
+        let mut source =
+            SignedLedgerStore::create(&source_path, [5; 32], allocations.clone()).unwrap();
+        SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
+        let transfer =
+            SignedTransfer::sign([5; 32], "tcp-recipient".into(), 30, 0, &signer).unwrap();
+        let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
+        let block_hash = block.hash;
+        source.append_block(block).unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let config = NetworkConfig::new([5; 32], Duration::from_secs(3));
+        let server_path = receiver_path.clone();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut stream = accept_peer(stream, config).unwrap();
+            let mut store = SignedLedgerStore::open(&server_path).unwrap();
+            let mut session = NodeSyncSession::new();
+            let request = process_one_message(&mut stream, &mut session, &mut store).unwrap();
+            assert!(matches!(request, Some(Message::GetBlock { .. })));
+            let applied = process_one_message(&mut stream, &mut session, &mut store).unwrap();
+            assert!(applied.is_none());
+            assert_eq!(store.ledger().balance_of("tcp-recipient"), 30);
+        });
+
+        let mut client = connect_peer(address, config).unwrap();
+        send_message(
+            &mut client,
+            &Message::BlockAnnounce {
+                height: 1,
+                block_hash,
+            },
+        )
+        .unwrap();
+        let request = receive_message(&mut client).unwrap();
+        let mut source_session = NodeSyncSession::new();
+        let response = source_session
+            .handle_message(request, &mut source)
+            .unwrap()
+            .unwrap();
+        assert!(matches!(response, Message::BlockData { .. }));
+        send_message(&mut client, &response).unwrap();
+        server.join().unwrap();
+
+        let reopened = SignedLedgerStore::open(&receiver_path).unwrap();
+        assert_eq!(reopened.blocks().len(), 1);
+        assert_eq!(reopened.ledger().balance_of("tcp-recipient"), 30);
+        fs::remove_file(source_path).unwrap();
+        fs::remove_file(receiver_path).unwrap();
     }
 }
