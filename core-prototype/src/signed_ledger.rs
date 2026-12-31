@@ -206,7 +206,6 @@ mod tests {
     }
 }
 
-
 /// A block containing complete Ed25519-signed transfers. Its hash is an
 /// integrity identifier only; it is not proof of consensus or validator approval.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -329,7 +328,9 @@ mod signed_block_tests {
         let (mut ledger, alice) = fixture();
         let tx = SignedTransfer::sign([3; 32], "bob".into(), 40, 0, &alice).unwrap();
         let block = SignedBlock::new(1, 10, [0; 32], vec![tx]);
-        block.validate_and_apply(1, 0, [0; 32], &mut ledger).unwrap();
+        block
+            .validate_and_apply(1, 0, [0; 32], &mut ledger)
+            .unwrap();
         assert_eq!(ledger.balance_of("bob"), 40);
         assert_eq!(ledger.balance_of(&account(&alice)), 60);
         assert_eq!(ledger.next_nonce(&account(&alice)), 1);
@@ -357,7 +358,9 @@ mod signed_block_tests {
         let block = SignedBlock::new(1, 10, [0; 32], vec![first, invalid]);
         assert!(matches!(
             block.validate_and_apply(1, 0, [0; 32], &mut ledger),
-            Err(SignedBlockError::Ledger(LedgerError::InsufficientBalance { .. }))
+            Err(SignedBlockError::Ledger(
+                LedgerError::InsufficientBalance { .. }
+            ))
         ));
         assert_eq!(ledger.balance_of("bob"), 0);
         assert_eq!(ledger.balance_of(&account(&alice)), 100);
