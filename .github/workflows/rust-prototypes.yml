@@ -48,7 +48,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - name: Generate crate lockfile
-        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage' || matrix.crate == 'node-sync'
+        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage' || matrix.crate == 'node-sync' || matrix.crate == 'node-sync'
         working-directory: ${{ matrix.crate }}
         run: cargo generate-lockfile
       - name: Check formatting
