@@ -22,68 +22,6 @@ pub enum NodeSyncError {
     Codec(nrm_block_sync::SyncError),
     Network(NetworkError),
 
-    #[test]
-    fn syncs_a_block_over_a_real_tcp_connection_after_chain_handshake() {
-        use black_chain_network_prototype::{accept_peer, connect_peer};
-        use std::net::TcpListener;
-        use std::thread;
-        use std::time::Duration;
-
-        let signer = key();
-        let allocations = vec![(account(&signer), 100)];
-        let source_path = path("tcp-source");
-        let receiver_path = path("tcp-receiver");
-        let mut source =
-            SignedLedgerStore::create(&source_path, [5; 32], allocations.clone()).unwrap();
-        let receiver =
-            SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
-        let transfer = SignedTransfer::sign([5; 32], "tcp-recipient".into(), 30, 0, &signer)
-            .unwrap();
-        let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
-        let block_hash = block.hash;
-        source.append_block(block).unwrap();
-
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let config = NetworkConfig::new([5; 32], Duration::from_secs(3));
-        let server_path = receiver_path.clone();
-        let server = thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut stream = accept_peer(stream, config).unwrap();
-            let mut store = SignedLedgerStore::open(&server_path).unwrap();
-            let mut session = NodeSyncSession::new();
-            let request = process_one_message(&mut stream, &mut session, &mut store).unwrap();
-            assert!(matches!(request, Some(Message::GetBlock { .. })));
-            let applied = process_one_message(&mut stream, &mut session, &mut store).unwrap();
-            assert!(applied.is_none());
-            assert_eq!(store.ledger().balance_of("tcp-recipient"), 30);
-        });
-
-        let mut client = connect_peer(address, config).unwrap();
-        send_message(
-            &mut client,
-            &Message::BlockAnnounce {
-                height: 1,
-                block_hash,
-            },
-        )
-        .unwrap();
-        let request = receive_message(&mut client).unwrap();
-        let mut source_session = NodeSyncSession::new();
-        let response = source_session
-            .handle_message(request, &mut source)
-            .unwrap()
-            .unwrap();
-        assert!(matches!(response, Message::BlockData { .. }));
-        send_message(&mut client, &response).unwrap();
-        server.join().unwrap();
-
-        let reopened = SignedLedgerStore::open(&receiver_path).unwrap();
-        assert_eq!(reopened.blocks().len(), 1);
-        assert_eq!(reopened.ledger().balance_of("tcp-recipient"), 30);
-        fs::remove_file(source_path).unwrap();
-        fs::remove_file(receiver_path).unwrap();
-    }
 }
 
 impl fmt::Display for NodeSyncError {
@@ -414,4 +352,68 @@ mod tests {
         ));
         fs::remove_file(store_path).unwrap();
     }
+
+    #[test]
+    fn syncs_a_block_over_a_real_tcp_connection_after_chain_handshake() {
+        use black_chain_network_prototype::{accept_peer, connect_peer};
+        use std::net::TcpListener;
+        use std::thread;
+        use std::time::Duration;
+
+        let signer = key();
+        let allocations = vec![(account(&signer), 100)];
+        let source_path = path("tcp-source");
+        let receiver_path = path("tcp-receiver");
+        let mut source =
+            SignedLedgerStore::create(&source_path, [5; 32], allocations.clone()).unwrap();
+        let receiver =
+            SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
+        let transfer = SignedTransfer::sign([5; 32], "tcp-recipient".into(), 30, 0, &signer)
+            .unwrap();
+        let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
+        let block_hash = block.hash;
+        source.append_block(block).unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let config = NetworkConfig::new([5; 32], Duration::from_secs(3));
+        let server_path = receiver_path.clone();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut stream = accept_peer(stream, config).unwrap();
+            let mut store = SignedLedgerStore::open(&server_path).unwrap();
+            let mut session = NodeSyncSession::new();
+            let request = process_one_message(&mut stream, &mut session, &mut store).unwrap();
+            assert!(matches!(request, Some(Message::GetBlock { .. })));
+            let applied = process_one_message(&mut stream, &mut session, &mut store).unwrap();
+            assert!(applied.is_none());
+            assert_eq!(store.ledger().balance_of("tcp-recipient"), 30);
+        });
+
+        let mut client = connect_peer(address, config).unwrap();
+        send_message(
+            &mut client,
+            &Message::BlockAnnounce {
+                height: 1,
+                block_hash,
+            },
+        )
+        .unwrap();
+        let request = receive_message(&mut client).unwrap();
+        let mut source_session = NodeSyncSession::new();
+        let response = source_session
+            .handle_message(request, &mut source)
+            .unwrap()
+            .unwrap();
+        assert!(matches!(response, Message::BlockData { .. }));
+        send_message(&mut client, &response).unwrap();
+        server.join().unwrap();
+
+        let reopened = SignedLedgerStore::open(&receiver_path).unwrap();
+        assert_eq!(reopened.blocks().len(), 1);
+        assert_eq!(reopened.ledger().balance_of("tcp-recipient"), 30);
+        fs::remove_file(source_path).unwrap();
+        fs::remove_file(receiver_path).unwrap();
+    }
+
 }
