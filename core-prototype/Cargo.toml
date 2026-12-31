@@ -8,3 +8,6 @@ description = "Local NRM Layer 1 learning prototype"
 [dependencies]
 sha2 = "=0.11.3"
 black-chain-transaction-crypto = { path = "../transaction-crypto" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
