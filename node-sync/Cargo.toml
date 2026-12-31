@@ -1,0 +1,16 @@
+[package]
+name = "nrm-node-sync"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Bounded peer block synchronization session for the NRM signed-ledger prototype"
+
+[dependencies]
+black-chain-network-prototype = { path = "../network-prototype" }
+nrm-block-sync = { path = "../block-sync" }
+nrm-core-prototype = { path = "../core-prototype" }
+nrm-signed-ledger-storage = { path = "../signed-ledger-storage" }
+
+[dev-dependencies]
+black-chain-transaction-crypto = { path = "../transaction-crypto" }
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
