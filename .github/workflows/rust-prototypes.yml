@@ -1,0 +1,46 @@
+name: Rust prototype validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core-prototype/**"
+      - "network-prototype/**"
+      - ".github/workflows/rust-prototypes.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "core-prototype/**"
+      - "network-prototype/**"
+      - ".github/workflows/rust-prototypes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-prototypes-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [core-prototype, network-prototype]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        working-directory: ${{ matrix.crate }}
+        run: cargo fmt --all -- --check
+      - name: Run Clippy
+        working-directory: ${{ matrix.crate }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run tests
+        working-directory: ${{ matrix.crate }}
+        run: cargo test --locked --all-targets
