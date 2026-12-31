@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18"><title>Black Chain | Member Portal</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="top"><a class="brand" href="#"><span class="mark">B</span> BLACK <b>CHAIN</b></a><span class="pill">DEMO PORTAL</span></header>
+<main>
+<section class="hero"><p class="eyebrow">MEMBER NETWORK · PHASE 1</p><h1>Build your network.<br><span>Grow together.</span></h1><p class="sub">A first-look member portal for Black Chain. Account and referral data in this demo stays in your browser.</p></section>
+<section class="panel auth" id="auth"><h2>Member access</h2><p>Create a demo profile or open your saved one.</p><form id="signup"><label>Display name<input id="name" required maxlength="40" placeholder="Your name"></label><label>Email<input id="email" required type="email" maxlength="100" placeholder="you@example.com"></label><label>Referral code (optional)<input id="ref" maxlength="24" placeholder="Friend's code"></label><button type="submit">Create demo account</button></form><p class="small">Demo only: no password, real account, token, payment, or earning is created.</p></section>
+<section id="dash" class="hidden"><div class="welcome"><div><p class="eyebrow">MEMBER DASHBOARD</p><h2>Welcome, <span id="member"></span></h2></div><button class="outline" id="logout">Log out</button></div>
+<div class="stats"><article class="stat"><small>Member ID</small><strong id="id">—</strong></article><article class="stat"><small>Direct referrals</small><strong id="count">0</strong></article><article class="stat"><small>Network status</small><strong class="gold">Starter</strong></article></div>
+<section class="panel"><h3>Your referral link</h3><p class="muted">Share this demo link with a friend. Referral tracking is local-only.</p><div class="copyrow"><input id="link" readonly><button id="copy">Copy</button></div><p id="copied" class="small"></p></section>
+<section class="panel"><h3>Network activity</h3><div id="activity" class="activity">No demo referrals yet.</div></section></section>
+<section class="roadmap"><h2>Coming in later phases</h2><div class="road"><span>01</span><div><b>Member registration & profiles</b><p>Demo interface first; secure backend and verification later.</p></div></div><div class="road"><span>02</span><div><b>Referral tree & admin controls</b><p>Transparent rules, audit logs, and anti-abuse controls.</p></div></div><div class="road"><span>03</span><div><b>Blockchain / wallet integration</b><p>Only after chain, security, and legal review are ready.</p></div></div></section>
+<footer>Black Chain · Prototype only · No investment or income promise</footer>
+</main><script src="app.js"></script></body></html>
