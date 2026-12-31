@@ -4,8 +4,11 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fmt;
 
+use sha2::{Digest, Sha256};
+
 const GENESIS_PARENT: &str = "NRM_LOCAL_GENESIS";
-const BLOCK_HASH_DOMAIN: &[u8] = b"NRM-LOCAL-PROTOTYPE-BLOCK-V1\0";
+const TRANSACTION_ID_DOMAIN: &[u8] = b"NRM-LOCAL-PROTOTYPE-TX-V1\0";
+const BLOCK_HASH_DOMAIN: &[u8] = b"NRM-LOCAL-PROTOTYPE-BLOCK-V2\0";
 
 /// A value allocation used only to initialize a local prototype chain.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -30,6 +33,18 @@ pub enum Transaction {
 }
 
 impl Transaction {
+    /// Return the SHA-256 ID of this transaction's canonical, domain-separated encoding.
+    pub fn id(&self) -> String {
+        let mut encoded = Vec::new();
+        encoded.extend_from_slice(TRANSACTION_ID_DOMAIN);
+        self.encode_canonical(&mut encoded);
+        sha256_hex(&encoded)
+    }
+
+    pub fn validate(&self) -> Result<(), ChainError> {
+        self.validate_fields()
+    }
+
     fn validate_fields(&self) -> Result<(), ChainError> {
         match self {
             Self::Transfer {
@@ -93,7 +108,7 @@ impl Transaction {
     }
 }
 
-/// One locally stored block. The `hash` field is a deterministic demo ID, not a secure hash.
+/// One locally stored block. The hash is a content identifier, not consensus proof.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Block {
     pub height: u64,
@@ -121,10 +136,7 @@ impl Block {
         block
     }
 
-    /// Recompute the fixed-format FNV-1a demo ID over all block fields except `hash`.
-    ///
-    /// This deliberately uses no dependencies. FNV-1a is not cryptographic and must not
-    /// be used for security, proof of work, signatures, or production consensus.
+    /// Recompute the SHA-256 ID over the canonical block fields and ordered transaction IDs.
     pub fn recompute_hash(&self) -> String {
         let mut encoded = Vec::new();
         encoded.extend_from_slice(BLOCK_HASH_DOMAIN);
@@ -133,13 +145,17 @@ impl Block {
         push_string(&mut encoded, &self.previous_hash);
         encoded.extend_from_slice(&(self.transactions.len() as u64).to_le_bytes());
         for transaction in &self.transactions {
-            transaction.encode_canonical(&mut encoded);
+            push_string(&mut encoded, &transaction.id());
         }
-        format!("{:016x}", fnv1a_64(&encoded))
+        sha256_hex(&encoded)
     }
 
     pub fn has_valid_hash(&self) -> bool {
         self.hash == self.recompute_hash()
+    }
+
+    pub fn transaction_ids(&self) -> Vec<String> {
+        self.transactions.iter().map(Transaction::id).collect()
     }
 }
 
@@ -150,7 +166,7 @@ pub struct Chain {
     state: AccountState,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct AccountState {
     balances: HashMap<String, u64>,
     next_nonces: HashMap<String, u64>,
@@ -159,29 +175,19 @@ struct AccountState {
 impl Chain {
     /// Create a genesis block with explicitly supplied, valueless local fixture balances.
     pub fn new(allocations: Vec<GenesisAllocation>) -> Result<Self, ChainError> {
-        let mut recipients = HashSet::new();
         let mut transactions = Vec::with_capacity(allocations.len());
-        let mut state = AccountState::default();
 
         for allocation in allocations {
             let transaction = Transaction::GenesisAllocation {
                 recipient: allocation.recipient,
                 amount: allocation.amount,
             };
-            transaction.validate_fields()?;
-            let Transaction::GenesisAllocation { recipient, amount } = &transaction else {
-                unreachable!("constructed as a genesis allocation");
-            };
-            if !recipients.insert(recipient.clone()) {
-                return Err(ChainError::InvalidTransaction(
-                    "duplicate genesis recipient",
-                ));
-            }
-            state.balances.insert(recipient.clone(), *amount);
+            transaction.validate()?;
             transactions.push(transaction);
         }
 
         let genesis = Block::new(0, 0, GENESIS_PARENT.to_owned(), transactions);
+        let state = state_from_genesis(&genesis)?;
         Ok(Self {
             blocks: vec![genesis],
             state,
@@ -238,6 +244,28 @@ impl Chain {
         self.validate_next_state(block).map(|_| ())
     }
 
+    /// Verify the genesis block, every link and hash, and replayed account state.
+    pub fn verify_integrity(&self) -> Result<(), ChainError> {
+        let genesis = self
+            .blocks
+            .first()
+            .ok_or(ChainError::InvalidBlock("chain is missing genesis"))?;
+        let state = state_from_genesis(genesis)?;
+        let mut replayed = Self {
+            blocks: vec![genesis.clone()],
+            state,
+        };
+        for block in self.blocks.iter().skip(1) {
+            replayed.append_block(block.clone())?;
+        }
+        if replayed.state != self.state {
+            return Err(ChainError::InvalidBlock(
+                "stored state does not match block replay",
+            ));
+        }
+        Ok(())
+    }
+
     fn validate_next_state(&self, block: &Block) -> Result<AccountState, ChainError> {
         let expected_height = self
             .tip()
@@ -265,7 +293,7 @@ impl Chain {
 
         let mut state = self.state.clone();
         for transaction in &block.transactions {
-            transaction.validate_fields()?;
+            transaction.validate()?;
             match transaction {
                 Transaction::Transfer {
                     sender,
@@ -325,18 +353,55 @@ fn apply_transfer(
     Ok(())
 }
 
+fn state_from_genesis(block: &Block) -> Result<AccountState, ChainError> {
+    if block.height != 0 {
+        return Err(ChainError::InvalidBlock("genesis height must be zero"));
+    }
+    if block.timestamp != 0 {
+        return Err(ChainError::InvalidBlock("genesis timestamp must be zero"));
+    }
+    if block.previous_hash != GENESIS_PARENT {
+        return Err(ChainError::InvalidBlock("invalid genesis parent marker"));
+    }
+    if !block.has_valid_hash() {
+        return Err(ChainError::InvalidBlock(
+            "genesis hash does not match contents",
+        ));
+    }
+
+    let mut recipients = HashSet::new();
+    let mut state = AccountState::default();
+    for transaction in &block.transactions {
+        transaction.validate()?;
+        let Transaction::GenesisAllocation { recipient, amount } = transaction else {
+            return Err(ChainError::InvalidTransaction(
+                "genesis block may contain only allocations",
+            ));
+        };
+        if !recipients.insert(recipient.clone()) {
+            return Err(ChainError::InvalidTransaction(
+                "duplicate genesis recipient",
+            ));
+        }
+        state.balances.insert(recipient.clone(), *amount);
+    }
+    Ok(state)
+}
+
 fn push_string(out: &mut Vec<u8>, value: &str) {
     out.extend_from_slice(&(value.len() as u64).to_le_bytes());
     out.extend_from_slice(value.as_bytes());
 }
 
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x00000100000001b3);
+fn sha256_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let digest = Sha256::digest(bytes);
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push(char::from(HEX[(byte >> 4) as usize]));
+        encoded.push(char::from(HEX[(byte & 0x0f) as usize]));
     }
-    hash
+    encoded
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -429,13 +494,32 @@ mod tests {
 
     #[test]
     fn block_hash_is_deterministic_and_covers_contents() {
-        let first = Block::new(1, 7, "parent".to_owned(), vec![transfer("a", "b", 3, 0)]);
-        let same = Block::new(1, 7, "parent".to_owned(), vec![transfer("a", "b", 3, 0)]);
-        let changed = Block::new(1, 7, "parent".to_owned(), vec![transfer("a", "b", 4, 0)]);
+        let first_tx = transfer("a", "b", 3, 0);
+        let same_tx = transfer("a", "b", 3, 0);
+        let changed_tx = transfer("a", "b", 4, 0);
+        let first = Block::new(1, 7, "parent".to_owned(), vec![first_tx.clone()]);
+        let same = Block::new(1, 7, "parent".to_owned(), vec![same_tx.clone()]);
+        let changed = Block::new(1, 7, "parent".to_owned(), vec![changed_tx.clone()]);
 
         assert_eq!(first.hash, same.hash);
         assert_ne!(first.hash, changed.hash);
         assert!(first.has_valid_hash());
+        assert_eq!(first_tx.id(), same_tx.id());
+        assert_ne!(first_tx.id(), changed_tx.id());
+        assert_eq!(first.transaction_ids(), vec![first_tx.id()]);
+        assert_eq!(first_tx.id().len(), 64);
+        assert_ne!(
+            transfer("ab", "c", 1, 0).id(),
+            transfer("a", "bc", 1, 0).id()
+        );
+    }
+
+    #[test]
+    fn sha256_matches_standard_test_vector() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]
@@ -444,7 +528,9 @@ mod tests {
         let mut block = chain
             .build_block(1, vec![transfer("alice", "bob", 10, 0)])
             .expect("candidate block");
+        let original_id = block.transactions[0].id();
         block.transactions[0] = transfer("alice", "bob", 11, 0);
+        assert_ne!(block.transactions[0].id(), original_id);
 
         assert_eq!(
             chain.append_block(block),
@@ -454,6 +540,42 @@ mod tests {
         );
         assert_eq!(chain.blocks().len(), 1);
         assert_eq!(chain.balance_of("alice"), 100);
+    }
+
+    #[test]
+    fn verifies_full_chain_and_detects_corrupted_transaction_data() {
+        let mut chain = chain();
+        let block = chain
+            .build_block(1, vec![transfer("alice", "bob", 10, 0)])
+            .expect("candidate block");
+        chain.append_block(block).expect("valid block");
+        assert_eq!(chain.verify_integrity(), Ok(()));
+
+        chain.blocks[1].transactions[0] = transfer("alice", "bob", 11, 0);
+        assert_eq!(
+            chain.verify_integrity(),
+            Err(ChainError::InvalidBlock(
+                "block hash does not match contents"
+            ))
+        );
+    }
+
+    #[test]
+    fn full_chain_verification_rejects_invalid_previous_hash_link() {
+        let mut chain = chain();
+        let block = chain
+            .build_block(1, vec![transfer("alice", "bob", 10, 0)])
+            .expect("candidate block");
+        chain.append_block(block).expect("valid block");
+
+        chain.blocks[1].previous_hash = "different-parent".to_owned();
+        chain.blocks[1].hash = chain.blocks[1].recompute_hash();
+        assert_eq!(
+            chain.verify_integrity(),
+            Err(ChainError::InvalidBlock(
+                "previous hash does not match chain tip"
+            ))
+        );
     }
 
     #[test]
