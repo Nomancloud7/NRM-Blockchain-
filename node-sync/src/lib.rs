@@ -25,12 +25,17 @@ impl fmt::Display for NodeSyncError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnexpectedHeight { expected, received } => {
-                write!(f, "unexpected block height: expected {expected}, received {received}")
+                write!(
+                    f,
+                    "unexpected block height: expected {expected}, received {received}"
+                )
             }
             Self::ConflictingKnownBlock => write!(f, "peer announced a conflicting known block"),
             Self::UnknownBlock => write!(f, "requested block is not available"),
             Self::NoOutstandingRequest => write!(f, "received block data without a request"),
-            Self::AnnouncementMismatch => write!(f, "received block does not match its announcement"),
+            Self::AnnouncementMismatch => {
+                write!(f, "received block does not match its announcement")
+            }
             Self::Store(error) => write!(f, "persistent ledger rejected block: {error}"),
             Self::Codec(error) => write!(f, "block codec rejected peer data: {error:?}"),
         }
@@ -180,10 +185,8 @@ mod tests {
         let receiver_path = path("receiver");
         let mut source =
             SignedLedgerStore::create(&source_path, [5; 32], allocations.clone()).unwrap();
-        let mut receiver =
-            SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
-        let transfer =
-            SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
+        let mut receiver = SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
+        let transfer = SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
         let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
         let hash = block.hash;
         source.append_block(block).unwrap();
@@ -223,10 +226,8 @@ mod tests {
         let signer = key();
         let allocations = vec![(account(&signer), 100)];
         let receiver_path = path("mismatch");
-        let mut receiver =
-            SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
-        let transfer =
-            SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
+        let mut receiver = SignedLedgerStore::create(&receiver_path, [5; 32], allocations).unwrap();
+        let transfer = SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
         let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
         let data = encode_signed_block(&block).unwrap();
         let mut session = NodeSyncSession::new();
@@ -269,24 +270,21 @@ mod tests {
         let allocations = vec![(account(&signer), 100)];
         let store_path = path("announce");
         let mut store = SignedLedgerStore::create(&store_path, [5; 32], allocations).unwrap();
-        let transfer =
-            SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
+        let transfer = SignedTransfer::sign([5; 32], "recipient".into(), 25, 0, &signer).unwrap();
         let block = SignedBlock::new(1, 10, [0; 32], vec![transfer]);
         let hash = block.hash;
         store.append_block(block).unwrap();
         let mut session = NodeSyncSession::new();
-        assert!(
-            session
-                .handle_message(
-                    Message::BlockAnnounce {
-                        height: 1,
-                        block_hash: hash,
-                    },
-                    &mut store
-                )
-                .unwrap()
-                .is_none()
-        );
+        assert!(session
+            .handle_message(
+                Message::BlockAnnounce {
+                    height: 1,
+                    block_hash: hash,
+                },
+                &mut store
+            )
+            .unwrap()
+            .is_none());
         assert!(matches!(
             session.handle_message(
                 Message::BlockAnnounce {
