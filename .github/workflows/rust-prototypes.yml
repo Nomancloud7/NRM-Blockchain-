@@ -25,6 +25,7 @@ on:
       - "block-sync/**"
       - "signed-ledger-storage/**"
       - "node-sync/**"
+      - "peer-auth/**"
       - ".github/workflows/rust-prototypes.yml"
   workflow_dispatch:
 
