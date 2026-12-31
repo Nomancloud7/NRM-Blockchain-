@@ -23,8 +23,14 @@ pub struct BlockProducer {
 }
 
 impl BlockProducer {
-    pub fn new(max_pending: usize, max_transactions_per_block: usize) -> Result<Self, ProducerError> {
-        if max_pending == 0 || max_transactions_per_block == 0 || max_transactions_per_block > max_pending {
+    pub fn new(
+        max_pending: usize,
+        max_transactions_per_block: usize,
+    ) -> Result<Self, ProducerError> {
+        if max_pending == 0
+            || max_transactions_per_block == 0
+            || max_transactions_per_block > max_pending
+        {
             return Err(ProducerError::InvalidConfiguration);
         }
         Ok(Self {
@@ -66,7 +72,8 @@ impl BlockProducer {
         if self.pending.is_empty() {
             return Err(ProducerError::EmptyQueue);
         }
-        let transactions = self.pending
+        let transactions = self
+            .pending
             .iter()
             .take(self.max_transactions_per_block)
             .cloned()
@@ -92,7 +99,8 @@ impl BlockProducer {
         block
             .validate_and_apply(expected_height, previous_timestamp, expected_parent, ledger)
             .map_err(ProducerError::Block)?;
-        self.pending.retain(|pending| !block.transactions.contains(pending));
+        self.pending
+            .retain(|pending| !block.transactions.contains(pending));
         Ok(())
     }
 }
@@ -113,7 +121,11 @@ mod tests {
     }
 
     fn account(key: &SigningKey) -> String {
-        key.verifying_key().to_bytes().iter().map(|byte| format!("{byte:02x}")).collect()
+        key.verifying_key()
+            .to_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
     }
 
     fn fixture() -> (SignedLedger, SigningKey) {
@@ -144,7 +156,10 @@ mod tests {
         let tx = SignedTransfer::sign([3; 32], "bob".into(), 10, 0, &alice).unwrap();
         let mut producer = BlockProducer::new(1, 1).unwrap();
         producer.submit(tx.clone()).unwrap();
-        assert_eq!(producer.submit(tx), Err(ProducerError::DuplicateTransaction));
+        assert_eq!(
+            producer.submit(tx),
+            Err(ProducerError::DuplicateTransaction)
+        );
         let other = SignedTransfer::sign([3; 32], "carol".into(), 10, 0, &alice).unwrap();
         assert_eq!(producer.submit(other), Err(ProducerError::QueueFull));
     }
@@ -164,9 +179,13 @@ mod tests {
     fn respects_block_transaction_limit_and_leaves_remainder_queued() {
         let (mut ledger, alice) = fixture();
         let mut producer = BlockProducer::new(10, 1).unwrap();
-        producer.submit(SignedTransfer::sign([3; 32], "bob".into(), 10, 0, &alice).unwrap()).unwrap();
+        producer
+            .submit(SignedTransfer::sign([3; 32], "bob".into(), 10, 0, &alice).unwrap())
+            .unwrap();
         // The second transfer is valid only after the first and remains queued.
-        producer.submit(SignedTransfer::sign([3; 32], "carol".into(), 15, 1, &alice).unwrap()).unwrap();
+        producer
+            .submit(SignedTransfer::sign([3; 32], "carol".into(), 15, 1, &alice).unwrap())
+            .unwrap();
 
         let first = producer.propose(1, 10, 0, [0; 32], &ledger).unwrap();
         assert_eq!(first.transactions.len(), 1);
@@ -174,7 +193,9 @@ mod tests {
         assert_eq!(producer.pending_len(), 1);
 
         let second = producer.propose(2, 11, 10, first.hash, &ledger).unwrap();
-        producer.commit(&second, 2, 10, first.hash, &mut ledger).unwrap();
+        producer
+            .commit(&second, 2, 10, first.hash, &mut ledger)
+            .unwrap();
         assert_eq!(ledger.balance_of("bob"), 10);
         assert_eq!(ledger.balance_of("carol"), 15);
         assert!(producer.is_empty());
@@ -184,7 +205,9 @@ mod tests {
     fn failed_commit_keeps_pending_transactions_and_state() {
         let (mut ledger, alice) = fixture();
         let mut producer = BlockProducer::new(10, 5).unwrap();
-        producer.submit(SignedTransfer::sign([3; 32], "bob".into(), 10, 0, &alice).unwrap()).unwrap();
+        producer
+            .submit(SignedTransfer::sign([3; 32], "bob".into(), 10, 0, &alice).unwrap())
+            .unwrap();
         let block = producer.propose(1, 10, 0, [0; 32], &ledger).unwrap();
         assert!(producer.commit(&block, 1, 0, [1; 32], &mut ledger).is_err());
         assert_eq!(ledger.balance_of("bob"), 0);
