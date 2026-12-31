@@ -2,7 +2,7 @@ name: Solidity contract validation
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "contracts/**"
       - ".github/workflows/solidity-contracts.yml"
