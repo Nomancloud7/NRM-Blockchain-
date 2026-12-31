@@ -149,10 +149,7 @@ pub fn send_message<W: Write>(writer: &mut W, message: &Message) -> Result<(), N
             payload.extend_from_slice(&height.to_be_bytes());
             payload.extend_from_slice(tip_hash);
         }
-        Message::BlockAnnounce {
-            height,
-            block_hash,
-        } => {
+        Message::BlockAnnounce { height, block_hash } => {
             payload.push(BLOCK_ANNOUNCE_TAG);
             payload.extend_from_slice(&height.to_be_bytes());
             payload.extend_from_slice(block_hash);
@@ -209,13 +206,10 @@ pub fn receive_message<R: Read>(reader: &mut R) -> Result<Message, NetworkError>
         Some(BLOCK_DATA_TAG) if payload.len() >= BLOCK_DATA_HEADER_BYTES => {
             let mut block_hash = [0u8; 32];
             block_hash.copy_from_slice(&payload[1..33]);
-            let data_len = u32::from_be_bytes(
-                payload[33..37].try_into().expect("four-byte length"),
-            ) as usize;
+            let data_len =
+                u32::from_be_bytes(payload[33..37].try_into().expect("four-byte length")) as usize;
             if data_len == 0 || data_len != payload.len() - BLOCK_DATA_HEADER_BYTES {
-                return Err(NetworkError::InvalidFrame(
-                    "block payload length mismatch",
-                ));
+                return Err(NetworkError::InvalidFrame("block payload length mismatch"));
             }
             Ok(Message::BlockData {
                 block_hash,
