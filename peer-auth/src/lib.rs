@@ -85,14 +85,20 @@ pub struct PeerIdentity {
 
 impl PeerIdentity {
     pub fn from_secret(seed: [u8; 32]) -> Self {
-        Self {\n            signing_key: SigningKey::from_bytes(&seed),\n        }
+        Self {
+            signing_key: SigningKey::from_bytes(&seed),
+        }
     }
 
     pub fn public_key(&self) -> [u8; 32] {
         self.signing_key.verifying_key().to_bytes()
     }
 
-    pub fn prove(\n        &self,\n        challenge: &PeerChallenge,\n        role: ProofRole,\n    ) -> Result<PeerProof, AuthError> {
+    pub fn prove(
+        &self,
+        challenge: &PeerChallenge,
+        role: ProofRole,
+    ) -> Result<PeerProof, AuthError> {
         let expected = match role {
             ProofRole::Initiator => challenge.initiator_key,
             ProofRole::Responder => challenge.responder_key,
@@ -144,7 +150,11 @@ impl ReplayGuard {
         if capacity == 0 {
             return Err(AuthError::ZeroReplayCapacity);
         }
-        Ok(Self {\n            capacity,\n            seen: HashSet::new(),\n            order: VecDeque::new(),\n        })
+        Ok(Self {
+            capacity,
+            seen: HashSet::new(),
+            order: VecDeque::new(),
+        })
     }
 
     /// Returns Replay if this exact nonce pair was already accepted.
@@ -189,8 +199,14 @@ mod tests {
         let c = challenge(&a, &b);
         let pa = a.prove(&c, ProofRole::Initiator).unwrap();
         let pb = b.prove(&c, ProofRole::Responder).unwrap();
-        assert_eq!(\n            verify_proof(&c, ProofRole::Initiator, [7; 32], 1, &pa),\n            Ok(())\n        );
-        assert_eq!(\n            verify_proof(&c, ProofRole::Responder, [7; 32], 1, &pb),\n            Ok(())\n        );
+        assert_eq!(
+            verify_proof(&c, ProofRole::Initiator, [7; 32], 1, &pa),
+            Ok(())
+        );
+        assert_eq!(
+            verify_proof(&c, ProofRole::Responder, [7; 32], 1, &pb),
+            Ok(())
+        );
     }
 
     #[test]
@@ -199,9 +215,15 @@ mod tests {
         let b = PeerIdentity::from_secret([2; 32]);
         let impostor = PeerIdentity::from_secret([3; 32]);
         let c = challenge(&a, &b);
-        assert_eq!(\n            impostor.prove(&c, ProofRole::Initiator),\n            Err(AuthError::WrongIdentity)\n        );
+        assert_eq!(
+            impostor.prove(&c, ProofRole::Initiator),
+            Err(AuthError::WrongIdentity)
+        );
         let proof = a.prove(&c, ProofRole::Initiator).unwrap();
-        assert_eq!(\n            verify_proof(&c, ProofRole::Responder, [7; 32], 1, &proof),\n            Err(AuthError::InvalidSignature)\n        );
+        assert_eq!(
+            verify_proof(&c, ProofRole::Responder, [7; 32], 1, &proof),
+            Err(AuthError::InvalidSignature)
+        );
     }
 
     #[test]
@@ -210,8 +232,14 @@ mod tests {
         let b = PeerIdentity::from_secret([2; 32]);
         let c = challenge(&a, &b);
         let proof = a.prove(&c, ProofRole::Initiator).unwrap();
-        assert_eq!(\n            verify_proof(&c, ProofRole::Initiator, [8; 32], 1, &proof),\n            Err(AuthError::InvalidSignature)\n        );
-        assert_eq!(\n            verify_proof(&c, ProofRole::Initiator, [7; 32], 2, &proof),\n            Err(AuthError::InvalidSignature)\n        );
+        assert_eq!(
+            verify_proof(&c, ProofRole::Initiator, [8; 32], 1, &proof),
+            Err(AuthError::InvalidSignature)
+        );
+        assert_eq!(
+            verify_proof(&c, ProofRole::Initiator, [7; 32], 2, &proof),
+            Err(AuthError::InvalidSignature)
+        );
     }
 
     #[test]
@@ -222,7 +250,10 @@ mod tests {
         let proof = a.prove(&c, ProofRole::Initiator).unwrap();
         let mut changed = c.clone();
         changed.responder_nonce[0] ^= 1;
-        assert_eq!(\n            verify_proof(&changed, ProofRole::Initiator, [7; 32], 1, &proof),\n            Err(AuthError::InvalidSignature)\n        );
+        assert_eq!(
+            verify_proof(&changed, ProofRole::Initiator, [7; 32], 1, &proof),
+            Err(AuthError::InvalidSignature)
+        );
         changed = c.clone();
         changed.responder_key[0] ^= 1;
         assert_eq!(verify_proof(&changed, ProofRole::Initiator, [7; 32], 1, &proof), Err(AuthError::InvalidSignature));
@@ -239,6 +270,9 @@ mod tests {
 
     #[test]
     fn rejects_zero_replay_capacity() {
-        assert_eq!(\n            ReplayGuard::new(0).err(),\n            Some(AuthError::ZeroReplayCapacity)\n        );
+        assert_eq!(
+            ReplayGuard::new(0).err(),
+            Some(AuthError::ZeroReplayCapacity)
+        );
     }
 }
