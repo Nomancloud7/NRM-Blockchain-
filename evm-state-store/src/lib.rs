@@ -171,7 +171,12 @@ impl EvmStateStore {
 
     /// Return a stored storage word for an account, if present.
     pub fn storage(&self, address: &str, key: &str) -> Option<&str> {
-        self.state\n            .accounts\n            .get(address)?\n            .storage\n            .get(key)\n            .map(String::as_str)
+        self.state
+            .accounts
+            .get(address)?
+            .storage
+            .get(key)
+            .map(String::as_str)
     }
 
     /// Return a canonical block hash by height. Height zero is the genesis parent hash.
