@@ -58,8 +58,8 @@ mod tests {
     use revm::{
         bytecode::Bytecode,
         primitives::{Address, Bytes, U256},
-        ExecuteEvm,
         state::AccountInfo,
+        ExecuteEvm,
     };
 
     const TEST_CHAIN_ID: u64 = 31_337;
