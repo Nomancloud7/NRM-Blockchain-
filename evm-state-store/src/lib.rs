@@ -455,4 +455,25 @@ mod tests {
         ));
         fs::remove_file(p).unwrap();
     }
+    #[test]
+    fn exposes_storage_and_block_hash_reads() {
+        let p = path();
+        let mut store = EvmStateStore::create(&p, w('a')).unwrap();
+        let parent = store.tip_hash().to_owned();
+        let mut changes = StateChanges::default();
+        changes.accounts.insert(addr(), Some(account()));
+        store.commit_block(1, &parent, &w('b'), changes).unwrap();
+
+        assert_eq!(store.storage(&addr(), &w('2')), Some(w('3')).as_deref());
+        assert_eq!(store.storage(&addr(), &w('4')), None);
+        assert_eq!(
+            store.block_hash(0),
+            Some("0x0000000000000000000000000000000000000000000000000000000000000000")
+        );
+        assert_eq!(store.block_hash(1), Some(w('b').as_str()));
+        assert_eq!(store.block_hash(2), None);
+        drop(store);
+        fs::remove_file(p).unwrap();
+    }
+
 }
