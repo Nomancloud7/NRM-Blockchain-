@@ -152,7 +152,13 @@ fn validate(s: &Snapshot) -> Result<(), StoreError> {
     if expected != s.tip { return Err(StoreError::Invalid("tip mismatch".into())); }
     for (a,v) in &s.accounts { address20(a)?; v.validate()?; }
     for (h,b) in &s.code { word(h)?; hex_bytes(b)?; }
-    for (n,h) in &s.blocks { if *n == 0 || *n > s.height { return Err(StoreError::Invalid("bad block height".into())); } word(h)?; }
+    for (expected_height, (actual_height, hash)) in s.blocks.iter().enumerate() {
+        let expected_height = expected_height as u64 + 1;
+        if *actual_height != expected_height {
+            return Err(StoreError::Invalid("non-contiguous block index".into()));
+        }
+        word(hash)?;
+    }
     Ok(())
 }
 fn word(s: &str) -> Result<(), StoreError> {
@@ -201,6 +207,29 @@ mod tests {
         assert!(s.commit_block(1,&parent,&w('b'),c).is_err()); assert_eq!(s.height(),0);
         drop(s); assert_eq!(EvmStateStore::open(&p).unwrap().height(),0); fs::remove_file(p).unwrap();
     }
+    #[test]
+    fn rejects_non_contiguous_block_index() {
+        let p = path();
+        let mut store = EvmStateStore::create(&p, w('a')).unwrap();
+        let parent = store.tip_hash().to_owned();
+        store
+            .commit_block(1, &parent, &w('b'), StateChanges::default())
+            .unwrap();
+        drop(store);
+
+        let mut snapshot: Snapshot =
+            serde_json::from_slice(&fs::read(&p).unwrap()).unwrap();
+        let hash = snapshot.blocks.remove(&1).unwrap();
+        snapshot.blocks.insert(2, hash);
+        fs::write(&p, serde_json::to_vec(&snapshot).unwrap()).unwrap();
+
+        assert!(matches!(
+            EvmStateStore::open(&p),
+            Err(StoreError::Invalid(message)) if message == "non-contiguous block index"
+        ));
+        fs::remove_file(p).unwrap();
+    }
+
     #[test]
     fn rejects_unsupported_version() {
         let p=path(); drop(EvmStateStore::create(&p,w('a')).unwrap());
