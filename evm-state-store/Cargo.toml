@@ -1,0 +1,10 @@
+[package]
+name = "nrm-evm-state-store"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Versioned atomic persistent state snapshots for the NRM EVM prototype"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.149"
