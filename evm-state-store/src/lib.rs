@@ -230,10 +230,7 @@ impl EvmStateStore {
             .path
             .with_file_name(format!(".{name}.tmp-{}-{n}", std::process::id()));
         let result = (|| -> Result<(), StoreError> {
-            let mut f = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&tmp)?;
+            let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
             f.write_all(&bytes)?;
             f.sync_all()?;
             drop(f);
@@ -292,9 +289,7 @@ fn validate(s: &Snapshot) -> Result<(), StoreError> {
 
 fn word(s: &str) -> Result<(), StoreError> {
     if s.len() != 66 || !s.starts_with("0x") || !lower_hex(&s[2..]) {
-        return Err(StoreError::Invalid(
-            "expected 32-byte lowercase hex".into(),
-        ));
+        return Err(StoreError::Invalid("expected 32-byte lowercase hex".into()));
     }
     Ok(())
 }
@@ -309,11 +304,7 @@ fn address20(s: &str) -> Result<(), StoreError> {
 }
 
 fn hex_bytes(s: &str) -> Result<(), StoreError> {
-    if !s.starts_with("0x")
-        || s.len() % 2 != 0
-        || !lower_hex(&s[2..])
-        || (s.len() - 2) / 2 > 24_576
-    {
+    if !s.starts_with("0x") || s.len() % 2 != 0 || !lower_hex(&s[2..]) || (s.len() - 2) / 2 > 24_576 {
         return Err(StoreError::Invalid(
             "invalid or oversized bytecode hex".into(),
         ));
