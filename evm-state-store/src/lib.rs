@@ -480,5 +480,4 @@ mod tests {
         drop(store);
         fs::remove_file(p).unwrap();
     }
-
 }
