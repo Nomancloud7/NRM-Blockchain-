@@ -255,7 +255,17 @@ fn validate(s: &Snapshot) -> Result<(), StoreError> {
     }
     word(&s.chain_id)?;
     word(&s.tip)?;
-    if s.blocks.len() as u64 != s.height || s.blocks.len() > MAX_BLOCKS {
+    if s.blocks.len() > MAX_BLOCKS {
+        return Err(StoreError::Invalid("block index/height mismatch".into()));
+    }
+    for (expected_height, (actual_height, hash)) in s.blocks.iter().enumerate() {
+        let expected_height = expected_height as u64 + 1;
+        if *actual_height != expected_height {
+            return Err(StoreError::Invalid("non-contiguous block index".into()));
+        }
+        word(hash)?;
+    }
+    if s.blocks.len() as u64 != s.height {
         return Err(StoreError::Invalid("block index/height mismatch".into()));
     }
     let expected = if s.height == 0 {
