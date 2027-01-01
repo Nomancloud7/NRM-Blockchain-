@@ -57,8 +57,8 @@ mod tests {
     use super::*;
     use revm::{
         bytecode::Bytecode,
-        ExecuteEvm,
         primitives::{Address, Bytes, U256},
+        ExecuteEvm,
         state::AccountInfo,
     };
 
