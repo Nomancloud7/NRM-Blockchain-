@@ -26,6 +26,8 @@ on:
       - "block-sync/**"
       - "signed-ledger-storage/**"
       - "node-sync/**"
+      - "evm-runtime/**"
+      - "evm-state-store/**"
       - ".github/workflows/rust-prototypes.yml"
   workflow_dispatch:
 
