@@ -91,8 +91,8 @@ mod tests {
         ]);
 
         let caller = address(1);
-        // Address 0x02 is the SHA-256 precompile; use a normal contract address.
-        let contract = address(0x10);
+        // Low addresses are reserved for precompiles; use an ordinary address.
+        let contract = address(0x20);
         let mut db = InMemoryDB::default();
         db.insert_account_info(
             caller,
@@ -133,7 +133,7 @@ mod tests {
         let mut evm = build_mainnet_evm(InMemoryDB::default(), TEST_CHAIN_ID).unwrap();
         let tx = TxEnv::builder()
             .caller(address(1))
-            .call(address(0x10))
+            .call(address(0x20))
             .gas_limit(100_000)
             .gas_price(0)
             .nonce(0)
