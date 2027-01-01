@@ -52,13 +52,15 @@ jobs:
         with:
           components: rustfmt, clippy
       - name: Generate crate lockfile
-        if: matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage' || matrix.crate == 'node-sync' || matrix.crate == 'evm-runtime' || matrix.crate == 'evm-state-store'
+        if: (matrix.crate == 'core-prototype' || matrix.crate == 'block-storage' || matrix.crate == 'block-producer' || matrix.crate == 'block-sync' || matrix.crate == 'signed-ledger-storage' || matrix.crate == 'node-sync' || matrix.crate == 'evm-runtime' || matrix.crate == 'evm-state-store') && hashFiles(format('{0}/Cargo.toml', matrix.crate)) != ''
         working-directory: ${{ matrix.crate }}
         run: cargo generate-lockfile
       - name: Check formatting
+        if: hashFiles(format('{0}/Cargo.toml', matrix.crate)) != ''
         working-directory: ${{ matrix.crate }}
         run: cargo fmt --all -- --check
       - name: Run Clippy
+        if: hashFiles(format('{0}/Cargo.toml', matrix.crate)) != ''
         working-directory: ${{ matrix.crate }}
         run: |
           if [ "${{ matrix.crate }}" = "transaction-crypto" ]; then
@@ -67,6 +69,7 @@ jobs:
             cargo clippy --locked --all-targets -- -D warnings
           fi
       - name: Run tests
+        if: hashFiles(format('{0}/Cargo.toml', matrix.crate)) != ''
         working-directory: ${{ matrix.crate }}
         run: |
           if [ "${{ matrix.crate }}" = "transaction-crypto" ]; then
