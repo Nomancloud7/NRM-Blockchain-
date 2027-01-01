@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18">
+<meta name="description" content="NRM Blockchain node console and network dashboard prototype.">
+<title>NRM Network Console</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="../../"><span class="logo">N</span><span>NRM <b>BLOCKCHAIN</b></span></a><div class="topright"><span class="env">DEVELOPER CONSOLE</span><a href="../../">Project website ↗</a></div></header>
+<main>
+<section class="intro"><p class="eyebrow">INDEPENDENT LAYER 1 · DEVELOPMENT CONSOLE</p><h1>NRM Network <em>Console</em></h1><p>اپنے مقامی NRM نوڈ کی حالت دیکھنے اور بعد میں اسے کنٹرول کرنے کے لیے ڈیش بورڈ۔</p><div class="notice"><strong>Development status:</strong> یہ کنسول ابھی ابتدائی مرحلے میں ہے۔ موجودہ NRM نوڈ میں Ethereum JSON-RPC سرور ابھی شامل نہیں؛ اس لیے Live connection تبھی چلے گا جب نوڈ RPC فراہم کرے گا۔</div></section>
+<section class="connect panel"><div><p class="eyebrow">NODE CONNECTION</p><h2>Connect to your node</h2><p class="muted">مقامی کمپیوٹر پر چلنے والے نوڈ کا RPC ایڈریس درج کریں۔</p></div><form id="connectForm"><label for="rpcUrl">RPC endpoint</label><div class="connectrow"><input id="rpcUrl" type="url" value="http://127.0.0.1:8545" spellcheck="false" required><button type="submit" id="connectBtn">Connect</button></div></form><div class="connectionstate"><span id="dot" class="dot offline"></span><strong id="connectionText">Not connected</strong><span id="lastChecked">No check performed</span></div></section>
+<section class="metrics">
+<article class="metric"><span>NETWORK / CHAIN ID</span><strong id="chainId">—</strong><small>Read from eth_chainId</small></article>
+<article class="metric"><span>LATEST BLOCK</span><strong id="blockHeight">—</strong><small>Read from eth_blockNumber</small></article>
+<article class="metric"><span>CLIENT VERSION</span><strong class="version" id="clientVersion">—</strong><small>Read from web3_clientVersion</small></article>
+</section>
+<section class="grid">
+<article class="panel"><div class="panelhead"><div><p class="eyebrow">NETWORK</p><h2>Node information</h2></div><button class="ghost" id="refreshBtn" disabled>Refresh</button></div><dl><div><dt>RPC endpoint</dt><dd id="shownRpc">http://127.0.0.1:8545</dd></div><div><dt>Network version</dt><dd id="networkVersion">—</dd></div><div><dt>Connection</dt><dd id="connectionDetail">Waiting for node</dd></div><div><dt>Wallet support</dt><dd>Not enabled yet</dd></div></dl></article>
+<article class="panel"><p class="eyebrow">DEVELOPMENT ROADMAP</p><h2>What comes next</h2><ol class="roadmap"><li><b>NRM JSON-RPC server</b><span>Expose safe read-only Ethereum RPC methods.</span></li><li><b>Persistent EVM adapter</b><span>Connect revm to durable NRM state and block commits.</span></li><li><b>Local node launcher</b><span>One-command start, stop and logs for your computer.</span></li><li><b>Wallet and explorer</b><span>MetaMask network configuration, transactions and verified history.</span></li></ol></article>
+</section>
+<section class="panel safety"><p class="eyebrow">SECURITY</p><h2>Your keys stay yours.</h2><p>یہ ویب سائٹ آپ سے seed phrase یا private key نہیں مانگتی۔ فی الحال کنسول صرف node کے public read-only معلوماتی RPC طریقوں کو چیک کرتا ہے۔ اسے کسی غیر معتبر RPC سرور سے مت جوڑیں۔</p></section>
+<footer>NRM Blockchain · Early development prototype · No public mainnet or live token</footer>
+</main><script src="app.js"></script>
+</body></html>
