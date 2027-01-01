@@ -1,0 +1,9 @@
+[package]
+name = "nrm-evm-runtime"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "NRM EVM execution adapter foundation"
+
+[dependencies]
+revm = { version = "=43.0.3", default-features = true }
