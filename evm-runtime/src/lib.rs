@@ -38,13 +38,10 @@ pub fn build_mainnet_evm(
     db: InMemoryDB,
     chain_id: u64,
 ) -> Result<
-        impl ExecuteEvm<
-                Tx = TxEnv,
-                ExecutionResult = ExecutionResult,
-                Error: std::fmt::Debug,
-            > + ExecuteCommitEvm,
-        EvmRuntimeError,
-    > {
+    impl ExecuteEvm<Tx = TxEnv, ExecutionResult = ExecutionResult, Error: std::fmt::Debug>
+        + ExecuteCommitEvm,
+    EvmRuntimeError,
+> {
     if chain_id == 0 {
         return Err(EvmRuntimeError::ZeroChainId);
     }
@@ -115,7 +112,9 @@ mod tests {
             .chain_id(Some(TEST_CHAIN_ID))
             .build_fill();
 
-        let outcome = evm.transact(tx).unwrap_or_else(|_| panic!("valid local EVM call failed"));
+        let outcome = evm
+            .transact(tx)
+            .unwrap_or_else(|_| panic!("valid local EVM call failed"));
         match outcome.result {
             ExecutionResult::Success {
                 output: revm::context::result::Output::Call(bytes),
