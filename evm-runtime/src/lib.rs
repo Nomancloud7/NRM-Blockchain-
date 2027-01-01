@@ -10,7 +10,7 @@ use revm::{
     context::{result::ExecutionResult, Context, TxEnv},
     database::InMemoryDB,
     handler::api::ExecuteCommitEvm,
-    MainBuilder, MainContext,
+    ExecuteEvm, MainBuilder, MainContext,
 };
 
 /// Errors raised before an EVM instance is created.
