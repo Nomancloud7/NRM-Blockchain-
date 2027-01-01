@@ -177,8 +177,7 @@ impl EvmStateStore {
     /// Return a canonical block hash by height. Height zero is the genesis parent hash.
     pub fn block_hash(&self, height: u64) -> Option<&str> {
         if height == 0 {
-            Some(&self.state.tip).filter(|_| self.state.height == 0)
-                .or(Some("0x0000000000000000000000000000000000000000000000000000000000000000"))
+            Some("0x0000000000000000000000000000000000000000000000000000000000000000")
         } else {
             self.state.blocks.get(&height).map(String::as_str)
         }
