@@ -9,7 +9,7 @@
 use revm::{
     context::{result::ExecutionResult, Context, TxEnv},
     database::InMemoryDB,
-    handler::api::ExecuteCommitEvm,
+    handler::api::{ExecuteCommitEvm, ExecuteEvm},
     MainBuilder, MainContext,
 };
 
