@@ -30,6 +30,7 @@ pub enum StoreError {
     WrongParent,
     Limit,
 }
+
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -45,12 +46,15 @@ impl fmt::Display for StoreError {
         }
     }
 }
+
 impl Error for StoreError {}
+
 impl From<std::io::Error> for StoreError {
     fn from(e: std::io::Error) -> Self {
         Self::Io(e)
     }
 }
+
 impl From<serde_json::Error> for StoreError {
     fn from(e: serde_json::Error) -> Self {
         Self::Json(e)
@@ -65,11 +69,14 @@ pub struct AccountRecord {
     pub code_hash: String,
     pub storage: BTreeMap<String, String>,
 }
+
 impl AccountRecord {
     fn validate(&self) -> Result<(), StoreError> {
         word(&self.balance)?;
         word(&self.code_hash)?;
-        if self.storage.len() > 1_000_000 { return Err(StoreError::Limit); }
+        if self.storage.len() > 1_000_000 {
+            return Err(StoreError::Limit);
+        }
         for (k, v) in &self.storage {
             word(k)?;
             word(v)?;
@@ -97,13 +104,18 @@ struct Snapshot {
     blocks: BTreeMap<u64, String>,
 }
 
-pub struct EvmStateStore { path: PathBuf, state: Snapshot }
+pub struct EvmStateStore {
+    path: PathBuf,
+    state: Snapshot,
+}
 
 impl EvmStateStore {
     pub fn create(path: impl AsRef<Path>, chain_id: String) -> Result<Self, StoreError> {
         word(&chain_id)?;
         let path = path.as_ref().to_path_buf();
-        if path.exists() { return Err(StoreError::Exists); }
+        if path.exists() {
+            return Err(StoreError::Exists);
+        }
         let state = Snapshot {
             version: VERSION,
             chain_id,
@@ -117,32 +129,42 @@ impl EvmStateStore {
         store.persist(&store.state)?;
         Ok(store)
     }
+
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         let path = path.as_ref().to_path_buf();
-        if fs::metadata(&path)?.len() > MAX_BYTES { return Err(StoreError::TooLarge); }
+        if fs::metadata(&path)?.len() > MAX_BYTES {
+            return Err(StoreError::TooLarge);
+        }
         let mut bytes = Vec::new();
         OpenOptions::new()
             .read(true)
             .open(&path)?
             .take(MAX_BYTES + 1)
             .read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_BYTES { return Err(StoreError::TooLarge); }
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err(StoreError::TooLarge);
+        }
         let state: Snapshot = serde_json::from_slice(&bytes)?;
         validate(&state)?;
         Ok(Self { path, state })
     }
+
     pub fn height(&self) -> u64 {
         self.state.height
     }
+
     pub fn chain_id(&self) -> &str {
         &self.state.chain_id
     }
+
     pub fn tip_hash(&self) -> &str {
         &self.state.tip
     }
+
     pub fn account(&self, address: &str) -> Option<&AccountRecord> {
         self.state.accounts.get(address)
     }
+
     pub fn code(&self, hash: &str) -> Option<&str> {
         self.state.code.get(hash).map(String::as_str)
     }
@@ -159,9 +181,13 @@ impl EvmStateStore {
         if height != self.state.height.checked_add(1).ok_or(StoreError::Limit)? {
             return Err(StoreError::WrongHeight);
         }
-        if parent != self.state.tip { return Err(StoreError::WrongParent); }
+        if parent != self.state.tip {
+            return Err(StoreError::WrongParent);
+        }
         word(hash)?;
-        if self.state.blocks.len() >= MAX_BLOCKS { return Err(StoreError::Limit); }
+        if self.state.blocks.len() >= MAX_BLOCKS {
+            return Err(StoreError::Limit);
+        }
         let mut next = self.state.clone();
         for (address, account) in changes.accounts {
             address20(&address)?;
@@ -176,7 +202,8 @@ impl EvmStateStore {
             }
         }
         for (code_hash, bytes) in changes.code {
-            word(&code_hash)?; hex_bytes(&bytes)?;
+            word(&code_hash)?;
+            hex_bytes(&bytes)?;
             next.code.insert(code_hash, bytes);
         }
         next.height = height;
@@ -187,12 +214,21 @@ impl EvmStateStore {
         self.state = next;
         Ok(())
     }
+
     fn persist(&self, state: &Snapshot) -> Result<(), StoreError> {
         let bytes = serde_json::to_vec(state)?;
-        if bytes.len() as u64 > MAX_BYTES { return Err(StoreError::TooLarge); }
-        let name = self.path.file_name().ok_or_else(|| StoreError::Invalid("empty path".into()))?.to_string_lossy();
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err(StoreError::TooLarge);
+        }
+        let name = self
+            .path
+            .file_name()
+            .ok_or_else(|| StoreError::Invalid("empty path".into()))?
+            .to_string_lossy();
         let n = TEMP.fetch_add(1, Ordering::Relaxed);
-        let tmp = self.path.with_file_name(format!(".{name}.tmp-{}-{n}", std::process::id()));
+        let tmp = self
+            .path
+            .with_file_name(format!(".{name}.tmp-{}-{n}", std::process::id()));
         let result = (|| -> Result<(), StoreError> {
             let mut f = OpenOptions::new()
                 .write(true)
@@ -209,14 +245,19 @@ impl EvmStateStore {
             }
             Ok(())
         })();
-        if result.is_err() { let _ = fs::remove_file(tmp); }
+        if result.is_err() {
+            let _ = fs::remove_file(tmp);
+        }
         result
     }
 }
 
 fn validate(s: &Snapshot) -> Result<(), StoreError> {
-    if s.version != VERSION { return Err(StoreError::Version(s.version)); }
-    word(&s.chain_id)?; word(&s.tip)?;
+    if s.version != VERSION {
+        return Err(StoreError::Version(s.version));
+    }
+    word(&s.chain_id)?;
+    word(&s.tip)?;
     if s.blocks.len() as u64 != s.height || s.blocks.len() > MAX_BLOCKS {
         return Err(StoreError::Invalid("block index/height mismatch".into()));
     }
@@ -248,6 +289,7 @@ fn validate(s: &Snapshot) -> Result<(), StoreError> {
     }
     Ok(())
 }
+
 fn word(s: &str) -> Result<(), StoreError> {
     if s.len() != 66 || !s.starts_with("0x") || !lower_hex(&s[2..]) {
         return Err(StoreError::Invalid(
@@ -256,6 +298,7 @@ fn word(s: &str) -> Result<(), StoreError> {
     }
     Ok(())
 }
+
 fn address20(s: &str) -> Result<(), StoreError> {
     if s.len() != 42 || !s.starts_with("0x") || !lower_hex(&s[2..]) {
         return Err(StoreError::Invalid(
@@ -264,8 +307,12 @@ fn address20(s: &str) -> Result<(), StoreError> {
     }
     Ok(())
 }
+
 fn hex_bytes(s: &str) -> Result<(), StoreError> {
-    if !s.starts_with("0x") || s.len() % 2 != 0 || !lower_hex(&s[2..]) || (s.len() - 2) / 2 > 24_576
+    if !s.starts_with("0x")
+        || s.len() % 2 != 0
+        || !lower_hex(&s[2..])
+        || (s.len() - 2) / 2 > 24_576
     {
         return Err(StoreError::Invalid(
             "invalid or oversized bytecode hex".into(),
@@ -273,6 +320,7 @@ fn hex_bytes(s: &str) -> Result<(), StoreError> {
     }
     Ok(())
 }
+
 fn lower_hex(s: &str) -> bool {
     s.bytes()
         .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -285,7 +333,9 @@ mod tests {
         env, fs,
         sync::atomic::{AtomicU64, Ordering},
     };
+
     static N: AtomicU64 = AtomicU64::new(0);
+
     fn path() -> PathBuf {
         env::temp_dir().join(format!(
             "nrm-evm-{}-{}.json",
@@ -293,12 +343,15 @@ mod tests {
             N.fetch_add(1, Ordering::Relaxed)
         ))
     }
+
     fn w(c: char) -> String {
         format!("0x{}", c.to_string().repeat(64))
     }
+
     fn addr() -> String {
         format!("0x{}", "ab".repeat(20))
     }
+
     fn account() -> AccountRecord {
         AccountRecord {
             balance: w('0'),
@@ -310,24 +363,47 @@ mod tests {
 
     #[test]
     fn persists_and_reloads_account_code_storage() {
-        let p=path(); let mut s=EvmStateStore::create(&p,w('a')).unwrap();
-        let parent=s.tip_hash().to_owned(); let mut c=StateChanges::default();
-        c.accounts.insert(addr(),Some(account())); c.code.insert(w('1'),"0x6001600055".into());
-        s.commit_block(1,&parent,&w('b'),c).unwrap(); drop(s);
-        let s=EvmStateStore::open(&p).unwrap();
-        assert_eq!(s.height(),1); assert_eq!(s.account(&addr()).unwrap().nonce,7);
-        assert_eq!(s.account(&addr()).unwrap().storage.get(&w('2')),Some(&w('3')));
-        assert_eq!(s.code(&w('1')),Some("0x6001600055")); fs::remove_file(p).unwrap();
+        let p = path();
+        let mut s = EvmStateStore::create(&p, w('a')).unwrap();
+        let parent = s.tip_hash().to_owned();
+        let mut c = StateChanges::default();
+        c.accounts.insert(addr(), Some(account()));
+        c.code.insert(w('1'), "0x6001600055".into());
+        s.commit_block(1, &parent, &w('b'), c).unwrap();
+        drop(s);
+        let s = EvmStateStore::open(&p).unwrap();
+        assert_eq!(s.height(), 1);
+        assert_eq!(s.account(&addr()).unwrap().nonce, 7);
+        assert_eq!(
+            s.account(&addr()).unwrap().storage.get(&w('2')),
+            Some(&w('3'))
+        );
+        assert_eq!(s.code(&w('1')), Some("0x6001600055"));
+        fs::remove_file(p).unwrap();
     }
+
     #[test]
     fn rejects_bad_height_parent_and_address_without_mutation() {
-        let p=path(); let mut s=EvmStateStore::create(&p,w('a')).unwrap(); let parent=s.tip_hash().to_owned();
-        assert!(matches!(s.commit_block(2,&parent,&w('b'),StateChanges::default()),Err(StoreError::WrongHeight)));
-        assert!(matches!(s.commit_block(1,&w('f'),&w('b'),StateChanges::default()),Err(StoreError::WrongParent)));
-        let mut c=StateChanges::default(); c.accounts.insert("0x12".into(),Some(account()));
-        assert!(s.commit_block(1,&parent,&w('b'),c).is_err()); assert_eq!(s.height(),0);
-        drop(s); assert_eq!(EvmStateStore::open(&p).unwrap().height(),0); fs::remove_file(p).unwrap();
+        let p = path();
+        let mut s = EvmStateStore::create(&p, w('a')).unwrap();
+        let parent = s.tip_hash().to_owned();
+        assert!(matches!(
+            s.commit_block(2, &parent, &w('b'), StateChanges::default()),
+            Err(StoreError::WrongHeight)
+        ));
+        assert!(matches!(
+            s.commit_block(1, &w('f'), &w('b'), StateChanges::default()),
+            Err(StoreError::WrongParent)
+        ));
+        let mut c = StateChanges::default();
+        c.accounts.insert("0x12".into(), Some(account()));
+        assert!(s.commit_block(1, &parent, &w('b'), c).is_err());
+        assert_eq!(s.height(), 0);
+        drop(s);
+        assert_eq!(EvmStateStore::open(&p).unwrap().height(), 0);
+        fs::remove_file(p).unwrap();
     }
+
     #[test]
     fn rejects_non_contiguous_block_index() {
         let p = path();
@@ -338,8 +414,7 @@ mod tests {
             .unwrap();
         drop(store);
 
-        let mut snapshot: Snapshot =
-            serde_json::from_slice(&fs::read(&p).unwrap()).unwrap();
+        let mut snapshot: Snapshot = serde_json::from_slice(&fs::read(&p).unwrap()).unwrap();
         let hash = snapshot.blocks.remove(&1).unwrap();
         snapshot.blocks.insert(2, hash);
         fs::write(&p, serde_json::to_vec(&snapshot).unwrap()).unwrap();
@@ -353,9 +428,15 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_version() {
-        let p=path(); drop(EvmStateStore::create(&p,w('a')).unwrap());
-        let mut v:Snapshot=serde_json::from_slice(&fs::read(&p).unwrap()).unwrap(); v.version+=1;
-        fs::write(&p,serde_json::to_vec(&v).unwrap()).unwrap();
-        assert!(matches!(EvmStateStore::open(&p),Err(StoreError::Version(2)))); fs::remove_file(p).unwrap();
+        let p = path();
+        drop(EvmStateStore::create(&p, w('a')).unwrap());
+        let mut v: Snapshot = serde_json::from_slice(&fs::read(&p).unwrap()).unwrap();
+        v.version += 1;
+        fs::write(&p, serde_json::to_vec(&v).unwrap()).unwrap();
+        assert!(matches!(
+            EvmStateStore::open(&p),
+            Err(StoreError::Version(2))
+        ));
+        fs::remove_file(p).unwrap();
     }
 }
