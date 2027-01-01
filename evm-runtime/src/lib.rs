@@ -10,7 +10,7 @@ use revm::{
     context::{result::ExecutionResult, Context, TxEnv},
     database::InMemoryDB,
     handler::api::ExecuteCommitEvm,
-    ExecuteEvm, MainBuilder, MainContext,
+    MainBuilder, MainContext,
 };
 
 /// Errors raised before an EVM instance is created.
@@ -57,6 +57,7 @@ mod tests {
     use super::*;
     use revm::{
         bytecode::Bytecode,
+        ExecuteEvm,
         primitives::{Address, Bytes, U256},
         state::AccountInfo,
     };
