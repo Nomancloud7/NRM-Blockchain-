@@ -7,9 +7,10 @@
 //! commit EVM state atomically with NRM block acceptance.
 
 use revm::{
-    context::{Context, MainBuilder, MainContext, TxEnv},
+    context::{result::ExecutionResult, Context, TxEnv},
     database::InMemoryDB,
     handler::api::{ExecuteCommitEvm, ExecuteEvm},
+    MainBuilder, MainContext,
 };
 
 /// Errors raised before an EVM instance is created.
@@ -36,7 +37,14 @@ impl std::error::Error for EvmRuntimeError {}
 pub fn build_mainnet_evm(
     db: InMemoryDB,
     chain_id: u64,
-) -> Result<impl ExecuteEvm<Tx = TxEnv> + ExecuteCommitEvm, EvmRuntimeError> {
+) -> Result<
+        impl ExecuteEvm<
+                Tx = TxEnv,
+                ExecutionResult = ExecutionResult,
+                Error: std::fmt::Debug,
+            > + ExecuteCommitEvm,
+        EvmRuntimeError,
+    > {
     if chain_id == 0 {
         return Err(EvmRuntimeError::ZeroChainId);
     }
@@ -107,9 +115,9 @@ mod tests {
             .chain_id(Some(TEST_CHAIN_ID))
             .build_fill();
 
-        let outcome = evm.transact(tx).expect("valid local EVM call");
+        let outcome = evm.transact(tx).unwrap_or_else(|_| panic!("valid local EVM call failed"));
         match outcome.result {
-            revm::context::result::ExecutionResult::Success {
+            ExecutionResult::Success {
                 output: revm::context::result::Output::Call(bytes),
                 ..
             } => {
