@@ -38,8 +38,7 @@ pub fn build_mainnet_evm(
     db: InMemoryDB,
     chain_id: u64,
 ) -> Result<
-    impl ExecuteEvm<Tx = TxEnv, ExecutionResult = ExecutionResult, Error: std::fmt::Debug>
-        + ExecuteCommitEvm,
+    impl ExecuteCommitEvm<Tx = TxEnv, ExecutionResult = ExecutionResult, Error: std::fmt::Debug>,
     EvmRuntimeError,
 > {
     if chain_id == 0 {
