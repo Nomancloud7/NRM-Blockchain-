@@ -304,7 +304,8 @@ fn address20(s: &str) -> Result<(), StoreError> {
 }
 
 fn hex_bytes(s: &str) -> Result<(), StoreError> {
-    if !s.starts_with("0x") || s.len() % 2 != 0 || !lower_hex(&s[2..]) || (s.len() - 2) / 2 > 24_576 {
+    if !s.starts_with("0x") || s.len() % 2 != 0 || !lower_hex(&s[2..]) || (s.len() - 2) / 2 > 24_576
+    {
         return Err(StoreError::Invalid(
             "invalid or oversized bytecode hex".into(),
         ));
