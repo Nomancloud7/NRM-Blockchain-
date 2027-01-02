@@ -1,0 +1,49 @@
+name: Rust core prototype CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core-prototype/**"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "core-prototype/**"
+      - ".github/workflows/rust-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Format, lint, test, and run
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core-prototype
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --locked --all-targets
+
+      - name: Run local demonstration
+        run: cargo run --locked
